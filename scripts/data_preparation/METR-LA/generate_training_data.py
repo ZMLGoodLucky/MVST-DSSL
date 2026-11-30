@@ -115,15 +115,17 @@ if __name__ == "__main__":
     HISTORY_SEQ_LEN = 12
     FUTURE_SEQ_LEN = 12
 
-    TRAIN_RATIO = 0.7
-    VALID_RATIO = 0.1
+    # Conventional benchmark protocol: chronological 60/20/20 split (manuscript Sec. 4.3).
+    TRAIN_RATIO = 0.6
+    VALID_RATIO = 0.2
     TARGET_CHANNEL = [0]                   # target channel(s)
 
     DATASET_NAME = "METR-LA"
     TOD = True                  # if add time_of_day feature
     DOW = True                  # if add day_of_week feature
-    DOM = True                  # if add day_of_month feature
-    DOY = True                  # if add day_of_year feature
+    # The model uses three processed channels: normalized speed, TOD, DOW.
+    DOM = False                  # if add day_of_month feature
+    DOY = False                  # if add day_of_year feature
 
     OUTPUT_DIR = "datasets/" + DATASET_NAME
     DATA_FILE_PATH = "datasets/raw_data/{0}/{0}.h5".format(DATASET_NAME)
