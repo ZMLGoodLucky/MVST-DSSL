@@ -141,176 +141,7 @@ class SelfAttentionLayer(nn.Module):
 ############################   多视角时空图注意力  ###################################
 
 # ==============================================================================
-# 1. 因果传播视角模块 (Causal Propagation View)
-# ==============================================================================
-
-class CausalPropagationAdjacency(nn.Module):
-    """
-    因果传播视角邻接矩阵生成器。
-    核心创新：建模交通流的上下游因果链，而非简单的相关性。
-
-    技术实现：
-    1. 使用神经格兰杰因果发现识别有向依赖
-    2. 引入时间延迟建模（考虑拥堵传播需要时间）
-    3. 生成有向因果邻接矩阵
-    """
-
-    def __init__(self, model_dim, num_nodes, max_lag=3, threshold=0.1):
-        """
-        :param model_dim: 特征维度
-        :param num_nodes: 节点数量
-        :param max_lag: 最大时间滞后（考虑因果传播延迟）
-        :param threshold: 因果强度阈值（用于稀疏化）
-        """
-        super().__init__()
-        self.model_dim = model_dim
-        self.num_nodes = num_nodes
-        self.max_lag = max_lag
-        self.threshold = threshold
-
-        # ============ 模块1: 时间滞后编码器 ============
-        # 对于每个时间滞后，学习不同的变换权重
-        self.lag_encoders = nn.ModuleList([
-            nn.Sequential(
-                nn.Linear(model_dim, model_dim // 2),
-                nn.ReLU(),
-                nn.Linear(model_dim // 2, model_dim)
-            ) for _ in range(max_lag + 1)  # 包括lag=0
-        ])
-
-        # ============ 模块2: 因果强度评估器 ============
-        # 评估节点i对节点j的因果影响强度
-        self.causal_scorer = nn.Sequential(
-            nn.Linear(model_dim * 2, model_dim),
-            nn.ReLU(),
-            nn.Dropout(0.1),
-            nn.Linear(model_dim, 1),
-            nn.Sigmoid()  # 输出 [0, 1] 的因果强度
-        )
-
-        # ============ 模块3: 传播路径建模器 ============
-        # 建模多跳传播（如 S1 → S3 → S5）
-        self.path_attention = nn.MultiheadAttention(
-            embed_dim=model_dim,
-            num_heads=4,
-            dropout=0.1,
-            batch_first=True
-        )
-
-        # ============ 模块4: 有向图正则化 ============
-        # 确保生成的图是有向无环图（DAG）的软约束
-        self.register_buffer('eye', torch.eye(num_nodes))
-
-    def compute_granger_causality(self, x):
-        """
-        神经格兰杰因果检验。
-        核心思想：如果加入节点i的历史信息能显著提升节点j的预测，
-                 则认为i对j存在因果影响。
-
-        :param x: 输入特征 (B, T, N, D)
-        :return: 因果邻接矩阵 (B, N, N) - 有向图
-        """
-        B, T, N, D = x.shape
-
-        # ========== 步骤1: 提取多时间滞后特征 ==========
-        lag_features = []
-        for lag_idx, encoder in enumerate(self.lag_encoders):
-            if lag_idx < T:
-                # 提取第 t-lag 时刻的特征
-                lagged_x = x[:, max(0, T - lag_idx - 1), :, :]  # (B, N, D)
-                encoded = encoder(lagged_x)  # (B, N, D)
-                lag_features.append(encoded)
-
-        # 将所有滞后特征堆叠并聚合
-        lag_stack = torch.stack(lag_features, dim=1)  # (B, max_lag+1, N, D)
-        # 使用平均池化聚合不同滞后
-        aggregated_lag = lag_stack.mean(dim=1)  # (B, N, D)
-
-        # ========== 步骤2: 计算成对因果强度 ==========
-        # 对于每对节点 (i, j)，评估 i → j 的因果强度
-        causal_adj = torch.zeros(B, N, N, device=x.device)
-
-        for i in range(N):
-            # 源节点 i 的特征
-            source_feat = aggregated_lag[:, i:i + 1, :].expand(-1, N, -1)  # (B, N, D)
-            # 目标节点 j 的特征
-            target_feat = aggregated_lag  # (B, N, D)
-
-            # 拼接源和目标特征
-            pair_feat = torch.cat([source_feat, target_feat], dim=-1)  # (B, N, 2D)
-
-            # 计算因果强度
-            causal_strength = self.causal_scorer(pair_feat).squeeze(-1)  # (B, N)
-            causal_adj[:, i, :] = causal_strength
-
-        # ========== 步骤3: 稀疏化（保留强因果关系）==========
-        # 应用阈值
-        causal_adj = torch.where(
-            causal_adj > self.threshold,
-            causal_adj,
-            torch.zeros_like(causal_adj)
-        )
-
-        # ========== 步骤4: 去除自环（节点不对自己产生因果）==========
-        eye_expanded = self.eye.unsqueeze(0).expand(B, -1, -1)
-        causal_adj = causal_adj * (1 - eye_expanded)
-
-        return causal_adj
-
-    def enhance_multi_hop_propagation(self, causal_adj, x):
-        """
-        增强多跳因果传播路径建模（如 S1 → S3 → S5）。
-
-        :param causal_adj: 1跳因果邻接矩阵 (B, N, N)
-        :param x: 节点特征 (B, T, N, D)
-        :return: 增强的因果邻接矩阵 (B, N, N)
-        """
-        B, T, N, D = x.shape
-
-        # 使用最后一个时间步的特征
-        node_feat = x[:, -1, :, :]  # (B, N, D)
-
-        # ========== 多跳传播建模 ==========
-        # 计算 2-hop 和 3-hop 的因果传播
-        causal_adj_2hop = torch.bmm(causal_adj, causal_adj)  # (B, N, N)
-        causal_adj_3hop = torch.bmm(causal_adj_2hop, causal_adj)  # (B, N, N)
-
-        # 加权融合不同跳数的传播
-        # 越远的传播，权重越小（因果衰减）
-        enhanced_adj = (
-                1.0 * causal_adj +
-                0.5 * causal_adj_2hop +
-                0.25 * causal_adj_3hop
-        )
-
-        # 归一化到 [0, 1]
-        max_val = enhanced_adj.max(dim=-1, keepdim=True)[0].max(dim=-2, keepdim=True)[0]
-        enhanced_adj = enhanced_adj / (max_val + 1e-8)
-
-        return enhanced_adj
-
-    def forward(self, x):
-        """
-        :param x: 输入特征 (B, T, N, D)
-        :return: 因果传播邻接矩阵 (B, N, N) - 有向图
-        """
-        # 计算基础因果邻接矩阵
-        causal_adj = self.compute_granger_causality(x)
-
-        # 增强多跳传播
-        enhanced_causal_adj = self.enhance_multi_hop_propagation(causal_adj, x)
-
-        return enhanced_causal_adj
-
-
-# ==============================================================================
-# 2. 有向图注意力层 (Directed Graph Attention Layer)
-# ==============================================================================
-
-
-
-# ==============================================================================
-# 1. 视角邻接矩阵生成器 (View Adjacency Generators)
+# Spatial support constructors
 # ==============================================================================
 
 class LocalGeometricAdjacency(nn.Module):
@@ -519,19 +350,12 @@ class MultiViewSpatialAttention(nn.Module):
         self.piv_adj_gen = PivotalNodeIdentificationModule(model_dim, k_ratio=k_ratio)
 
         # *** 新增：因果传播邻接矩阵生成器 ***
-        self.causal_adj_gen = CausalPropagationAdjacency(
-            model_dim=model_dim,
-            num_nodes=self.num_nodes,
-            max_lag=max_lag,
-            threshold=0.1
-        )
-
         # 初始化每个视角的图注意力层
         self.attn_geo = GraphAttentionLayer(model_dim, num_heads, dropout)
         self.attn_sem = GraphAttentionLayer(model_dim, num_heads, dropout)
         self.attn_piv = GraphAttentionLayer(model_dim, num_heads, dropout)
         # *** 新增：有向图注意力层用于因果传播视角 ***
-        self.attn_causal = DirectedGraphAttentionLayer(model_dim, num_heads, dropout)
+        self.attn_dyn = GraphAttentionLayer(model_dim, num_heads, dropout)
 
         # *** 修改: 融合层 (1x1 卷积) 处理 4 个输入 ***
         self.fusion_conv = nn.Conv2d(model_dim * 4, model_dim, kernel_size=(1, 1))
@@ -566,10 +390,9 @@ class MultiViewSpatialAttention(nn.Module):
         A_sem = self.sem_adj_gen(x)      # (N, N)
         A_piv = self.piv_adj_gen(x, adj_dev) # (N, N)
 
-        # *** 新增：生成因果传播邻接矩阵 ***
-        A_causal = self.causal_adj_gen(x)  # (B, N, N) - 有向！
-        # 扩展为 (B*T, N, N)
-        A_causal_expanded = A_causal.unsqueeze(1).expand(-1, T, -1, -1).reshape(B * T, N, N)
+        if dynamic_adj.shape != (B, N, N):
+            raise ValueError(f"Expected dynamic graph {(B, N, N)}, got {tuple(dynamic_adj.shape)}")
+        A_dyn_expanded = dynamic_adj.unsqueeze(1).expand(-1, T, -1, -1).reshape(B * T, N, N)
 
         # 2. 重塑输入以适应注意力层 (B * T, N, D)
         x_reshaped = x.reshape(B * T, N, D)
@@ -578,12 +401,11 @@ class MultiViewSpatialAttention(nn.Module):
         H_geo = self.attn_geo(x_reshaped, A_geo)  # (B*T, N, D)
         H_sem = self.attn_sem(x_reshaped, A_sem)  # (B*T, N, D)
         H_piv = self.attn_piv(x_reshaped, A_piv)  # (B*T, N, D)
-        # *** 使用有向GAT处理因果传播视角 ***
-        H_causal = self.attn_causal(x_reshaped, A_causal_expanded)  # (B*T, N, D)
+        H_dyn = self.attn_dyn(x_reshaped, A_dyn_expanded)  # (B*T, N, D)
 
         # 4. 融合结果
         # *** 修改: 沿特征维度拼接 4 个视图 ***
-        H_cat = torch.cat([H_geo, H_sem, H_piv, H_causal], dim=-1)  # (B*T, N, D*4)
+        H_cat = torch.cat([H_geo, H_sem, H_piv, H_dyn], dim=-1)  # (B*T, N, D*4)
         # 恢复原始形状
         H_cat_reshaped = H_cat.reshape(B, T, N, D * 4)  # (B, T, N, D*4)
 
@@ -923,7 +745,7 @@ class DSTRformer(nn.Module):
         # ================== 新增：定义可学习的 MASK Token ==================
         # 它的维度必须与我们想要掩码的输入特征维度 (self.input_dim) 相同。
         # 形状设为 (1, 1,  D) 是为了方便后续利用广播机制进行赋值。
-        self.mask_token = nn.Parameter(torch.randn(1, 1, self.input_dim))
+        self.mask_token = nn.Parameter(torch.randn(1, 1, 1))
         # ================================================================
         # ================== NALL 参数赋值 ==================
         self.use_nall = use_nall
@@ -1010,7 +832,7 @@ class DSTRformer(nn.Module):
         # ================== 实例化动态图生成器 ==================
         self.dynamic_graph_gen = DynamicGraphGenerator(
             num_nodes=num_nodes,
-            input_dim=input_dim,  # 基于原始流量生成
+            input_dim=1,  # Traffic observations only
             node_embedding_dim=node_embedding_dim_dg
         )
         # ====================================================
@@ -1036,7 +858,7 @@ class DSTRformer(nn.Module):
         self.ssl_head = nn.Sequential(
             nn.Linear(self.model_dim, self.model_dim // 2),
             nn.ReLU(),
-            nn.Linear(self.model_dim // 2, self.input_dim)
+            nn.Linear(self.model_dim // 2, 1)
         )
         # ============================================
 
@@ -1057,34 +879,24 @@ class DSTRformer(nn.Module):
                 alpha=lora_alpha
             )
         # ==========================================================
-    def perturb_graph(self, adj, ratio):  # <--- 在这里添加 self
+    def perturb_graph(self, adj, ratio):
+        """Apply symmetric random edge dropping to sample-specific graph supports.
+
+        Self-loops are preserved to maintain finite attention normalization.
         """
-        对邻接矩阵进行边丢弃扰动.
-        Args:
-            self: 类实例自身 (自动传入).
-            adj (torch.Tensor): 邻接矩阵 (B, N, N).
-            ratio (float): 丢弃边的比例.
-        Returns:
-            torch.Tensor: 扰动后的邻接矩阵 (B, N, N).
-        """
-        adj_perturbed = adj.clone()
-        non_zero_indices = torch.nonzero(adj_perturbed)  # 获取所有存在的边
-
-        # 检查是否有边可以丢弃
-        if len(non_zero_indices) == 0:
-            return adj_perturbed  # 如果没有边，直接返回
-
-        num_edges_to_drop = int(len(non_zero_indices) * ratio)
-
-        if num_edges_to_drop > 0:
-            drop_indices_idx = torch.randperm(len(non_zero_indices), device=adj.device)[:num_edges_to_drop]  # 确保在同一设备
-            drop_indices = non_zero_indices[drop_indices_idx]
-
-            # 确保索引是正确的格式
-            if drop_indices.numel() > 0:
-                adj_perturbed[drop_indices[:, 0], drop_indices[:, 1], drop_indices[:, 2]] = 0
-
-        return adj_perturbed
+        if not 0 <= ratio <= 1:
+            raise ValueError("graph_perturb_ratio must be in [0, 1]")
+        perturbed = adj.clone()
+        for b in range(adj.size(0)):
+            edges = torch.nonzero(torch.triu(adj[b] > 0, diagonal=1), as_tuple=False)
+            count = int(edges.size(0) * ratio)
+            if count == 0:
+                continue
+            chosen = edges[torch.randperm(edges.size(0), device=adj.device)[:count]]
+            i, j = chosen[:, 0], chosen[:, 1]
+            perturbed[b, i, j] = 0
+            perturbed[b, j, i] = 0
+        return perturbed
 
     def calculate_infonce_loss(self, z1, z2, temperature):
         """
@@ -1129,25 +941,13 @@ class DSTRformer(nn.Module):
         # 提取原始输入数据（例如流量值）
         x = x_full[..., : self.input_dim].clone()  # 使用 .clone() 避免修改原始输入
         # ================== 1. 生成动态图 ==================
-        dynamic_adj = self.dynamic_graph_gen(x)  # (B, N, N)
+        dynamic_adj = self.dynamic_graph_gen(x[..., :1])  # (B, N, N)
         # ==================================================
 
         # ================== 2. 创建图扰动视图 ==================
         if train:  # 只在训练时进行对比学习
             dynamic_adj_perturbed = self.perturb_graph(dynamic_adj, self.graph_perturb_ratio)
         # =====================================================
-        # Time-series embeddings are computed before input masking.
-        # The embedding is available in training and evaluation.
-        if self.ts_embedding_dim > 0:
-            # Note: time_series_emb should be calculated based on the ORIGINAL x_full before masking.
-            # If you want it based on the masked x, move this block after masking.
-            # For time series embedding, it's usually based on the full input features.
-            input_data_for_ts_emb = x.transpose(1, 2).contiguous()  # Use the cloned x, which is initially full
-            input_data_for_ts_emb = input_data_for_ts_emb.view(
-                batch_size, self.num_nodes, -1).transpose(1, 2).unsqueeze(-1)
-            time_series_emb = self.time_series_emb_layer(input_data_for_ts_emb)
-            time_series_emb = time_series_emb.transpose(1, -1).expand(batch_size, self.in_steps, self.num_nodes,
-                                                                      self.ts_embedding_dim)
         # ================== 输入掩码 (仅在训练时) ==================
         if train and self.mask_ratio > 0:
             # 1. 计算需要掩码的数量
@@ -1163,17 +963,16 @@ class DSTRformer(nn.Module):
             ])  # (B, num_mask)
             # 3. 保存原始值 (ssl_true)
             # 使用 gather 收集被掩码位置的原始值
-            ssl_true = torch.gather(x_flat, 1,
-                                    mask_indices_flat.unsqueeze(-1).expand(-1, -1, self.input_dim))  # (B, num_mask, D)
+            ssl_true = torch.gather(x_flat[..., :1], 1, mask_indices_flat.unsqueeze(-1))  # (B, num_mask, D)
             # 4. 应用掩码 (使用可学习的 MASK token 替换)
 
             # 将我们定义的 MASK token 扩展到需要替换的形状 (B, num_mask, D)
             # .expand() 是一个高效的操作，不会实际复制数据
-            mask_value = self.mask_token.expand(batch_size, num_mask, self.input_dim)
+            mask_value = self.mask_token.expand(batch_size, num_mask, 1)
 
             # 使用 scatter_ 将可学习的 MASK token 的值写入被掩码的位置
             # mask_indices_flat 需要扩展维度以匹配 x_flat 和 mask_value 的形状
-            x_flat.scatter_(1, mask_indices_flat.unsqueeze(-1).expand(-1, -1, self.input_dim), mask_value)
+            x_flat[..., 0].scatter_(1, mask_indices_flat, mask_value.squeeze(-1))
             # ================================================================
             # 5. 恢复形状
             x = x_flat.view(batch_size, in_steps, num_nodes, self.input_dim)
@@ -1185,6 +984,15 @@ class DSTRformer(nn.Module):
             mask_indices = (batch_idx, mask_t, mask_n)
         # ===========================================================
 
+        # Time-series embeddings are computed from masked traffic features.
+        # Time-of-day and day-of-week features remain available.
+        if self.ts_embedding_dim > 0:
+            input_data_for_ts_emb = x.transpose(1, 2).contiguous()
+            input_data_for_ts_emb = input_data_for_ts_emb.view(
+                batch_size, self.num_nodes, -1).transpose(1, 2).unsqueeze(-1)
+            time_series_emb = self.time_series_emb_layer(input_data_for_ts_emb)
+            time_series_emb = time_series_emb.transpose(1, -1).expand(batch_size, self.in_steps, self.num_nodes,
+                                                                      self.ts_embedding_dim)
         # B ts_embedding_dim N 1
         # 原始输入数据的投影
         x_emb = self.input_proj(x)
@@ -1317,7 +1125,6 @@ class DSTRformer(nn.Module):
             out = self.output_proj(out.transpose(1, 3))  # (batch_size, out_steps, num_nodes, output_dim)
 
         # ================== 返回主预测、SSL 数据和对比损失 ==================
-        # 你需要修改训练循环来处理这个新的返回值
         return out, (ssl_pred, ssl_true), cl_loss_val
         # ================================================================
 
