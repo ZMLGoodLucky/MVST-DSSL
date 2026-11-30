@@ -1,145 +1,66 @@
 # MVST-DSSL: A multi-view spatio-temporal dual self-supervised learning model for traffic prediction
 
-**MVST-DSSL** is an advanced traffic forecasting model built upon the **BasicTS** framework. It extends the vanilla Transformer architecture by incorporating a **Multi-View Spatial Attention (MVSA)** mechanism, designed to capture complex node interactions from geographic, semantic, and pivotal perspectives simultaneously.
+PyTorch research implementation of **MVST-DSSL** for multi-step traffic forecasting. The method models four spatial dependency views and uses two auxiliary self-supervised objectives alongside the forecasting loss.
 
+## Model overview
 
+The four **Multi-View Spatial Attention (MVSA)** branches use different supports:
 
-## 🌟 Key Innovations: Multi-View Spatial Attention (MVSA)
+1. **Geographical:** road-network adjacency plus self-loops.
+2. **Semantic:** cosine-similarity Top-K connections computed for each mini-batch (Top-K = 10).
+3. **Pivotal-node:** nodes selected from road topology (default ratio = 0.2) form an additional attention support, including self-loops.
+4. **Sample-dependent dynamic:** graph affinities constructed separately from each input sequence.
 
-The model moves beyond static physical adjacency by processing spatial features through three parallel attention branches:
+Each branch aggregates its own neighbors before the four feature tensors are concatenated and fused by a learned 1×1 convolution. A bidirectional graph-context layer further incorporates road-network transitions.
 
-1.  **Local Geometric View:** Uses the physical adjacency matrix $A_{geo}$ (1-hop neighbors with self-loops) to capture direct road connectivity.
-2.  **Global Semantic View:** Dynamically calculates $A_{sem}$ based on the cosine similarity of node time-series embeddings, identifying distant nodes with similar traffic patterns.
-3.  **Pivotal Node View:** Identifies "hub" nodes via degree centrality to build $A_{piv}$, modeling traffic pressure propagation through critical infrastructure.
+**SSPM** trains the model to reconstruct randomly masked historical observations. **PDG-CL** aligns representations at the same sample, time step and sensor under the original and edge-perturbed dynamic graph. The forecasting objective and both auxiliary losses train the shared encoder.
 
-These views are fused using a **1x1 Convolution** layer (Fusion Conv) and integrated into a Transformer block with **Residual Connections** and **Layer Normalization**.
+## Conventional benchmark protocol
 
----
+The six datasets are **PEMS03, PEMS04, PEMS07, PEMS08, METR-LA and PEMS-BAY**. All use 5-minute observations, 12-step input and 12-step prediction, chronological 6:2:2 splitting, training-set Z-score statistics and the MAE/RMSE/MAPE metrics averaged over the 12 forecast steps.
 
-## 📂 Project Structure
+The experiment settings reported in Section 4.3 of the revised manuscript are:
 
-* `DSTRformer.py`: Main model architecture and `MultiViewSpatialAttention` implementation.
-* `mlp.py`: Utility classes for `MultiLayerPerceptron` and `GraphMLP`.
-* `baselines/DSTRformer/`: Dataset-specific configuration files (PEMS, METR-LA, etc.).
-* `scripts/data_preparation/`: Data preprocessing scripts for standard benchmarks.
+| Setting | Value |
+| --- | --- |
+| Input / time-of-day / day-of-week / adaptive embedding dimensions | 24 / 24 / 24 / 100 |
+| Attention heads / Transformer layers / feed-forward dimension | 4 / 2 / 64 |
+| Dropout / SSPM masking ratio / InfoNCE temperature | 0.1 / 0.1 / 0.1 |
+| SSPM reconstruction / PDG-CL contrastive loss weights | 0.05 / 0.1 |
+| Edge-drop candidate ratios | 0.05, 0.10, 0.15, 0.20, 0.25 (validation selection) |
+| Reported sensitivity-study choices | PEMS04: 0.15; PEMS08: 0.10; METR-LA: 0.10 |
+| Optimizer / learning rate / weight decay | Adam / 0.001 / 0.0015 |
+| LR schedule | MultiStepLR milestones 25, 45, 65 |
+| Training batch size | 8 for PEMS07; 16 for the other conventional datasets |
+| Epoch budget / early-stopping patience / minimum improvement | 80 / 15 / 0.0001 |
+| Reported random seeds | 1, 2, 3; three-run average |
 
----
+For the dataset-by-dataset paths, additional details and the baseline implementation index, consult **[docs/baseline_configurations.md](docs/baseline_configurations.md)**.
 
-## ⚙️ Model Hyperparameters
+## Repository code and configurations
 
-The following parameters define the model's capacity and spatio-temporal embedding logic:
+- [Model architecture](baselines/MVST-DSSL/arch/MVST-DSSL.py) (legacy Python class name: `DSTRformer`).
+- Dataset-specific model settings: [PEMS03](baselines/MVST-DSSL/PEMS03.py), [PEMS04](baselines/MVST-DSSL/PEMS04.py), [PEMS07](baselines/MVST-DSSL/PEMS07.py), [PEMS08](baselines/MVST-DSSL/PEMS08.py).
+- [Training entry point](experiments/train.py), using `--cfg` / `-c` to select a configuration and `--gpus` / `-g` for device selection.
+- Preprocessing entry points: [PEMS03](scripts/data_preparation/PEMS03/generate_training_data.py), [PEMS04](scripts/data_preparation/PEMS04/generate_training_data.py), [PEMS07](scripts/data_preparation/PEMS07/generate_training_data.py), [PEMS08](scripts/data_preparation/PEMS08/generate_training_data.py), [METR-LA](scripts/data_preparation/METR-LA/generate_training_data.py), [PEMS-BAY](scripts/data_preparation/PEMS-BAY/generate_training_data.py).
 
-| Parameter | Description |
-| :--- | :--- |
-| `num_nodes` | Number of sensors/nodes in the traffic network. |
-| `input_dim` | Dimension of the input features (e.g., flow, occupancy). |
-| `output_dim` | Dimension of the prediction output. |
-| `input_embedding_dim` | Dimension for the initial linear projection of raw data. |
-| `tod_embedding_dim` | Embedding size for Time-of-Day (daily periodicity). |
-| `dow_embedding_dim` | Embedding size for Day-of-Week (weekly periodicity). |
-| `ts_embedding_dim` | Dimension for the Conv2d-based time-series embedding. |
-| `time_embedding_dim` | Embedding size for combined (ToD + DoW * 7) features. |
-| `adaptive_embedding_dim`| Dimension for learnable node-specific adaptive embeddings. |
-| `model_dim` | Total hidden dimension (Sum of all embeddings). |
-| `node_dim` | Hidden dimension for the adaptive graph/node encoding. |
-| `feed_forward_dim` | Hidden dimension of the FFN within Transformer layers. |
-| `num_heads` | Number of multi-head attention heads. |
-| `num_layers` | Number of stacked Spatio-Temporal Transformer layers. |
-| `num_layers_m` | Number of layers for the auto-regressive (AR) attention. |
-| `mlp_num_layers` | Number of layers in the graph fusion MLP. |
-| `dropout` | Dropout rate for regularization. |
-| `k_similar` | Number of Top-K nodes for Global Semantic Adjacency. |
-| `k_ratio` | Ratio of nodes identified as hubs in Pivotal Node Module. |
-| `use_mixed_proj` | Boolean: Use Mixed Projection vs. Temporal Projection for output. |
+This repository currently provides model configuration files for the **four PeMS flow datasets**. It does not currently distribute separate MVST-DSSL model configuration files for METR-LA or PEMS-BAY; these should not be inferred from nonexistent paths.
 
----
+## Reported forecasting results
 
-## 🛠️ Environment Setup
+**Reported in manuscript Tables 2 and 3**, not newly reproduced by editing the public configuration files:
 
-### 1. Requirements (`requirements.txt`)
-```text
-easy-torch==1.3.2
-easydict==1.10
-pandas==1.3.5
-packaging==23.1
-setuptools==59.5.0
-scipy==1.7.3
-tables==3.7.0
-sympy==1.10.1
-setproctitle==1.3.2
-scikit-learn==1.0.2
+| Dataset | MAE | RMSE | MAPE (%) |
+| --- | ---: | ---: | ---: |
+| PEMS03 | 14.51 | 24.13 | 14.25 |
+| PEMS04 | 18.13 | 29.67 | 12.33 |
+| PEMS07 | 19.88 | 33.06 | 8.18 |
+| PEMS08 | 13.31 | 22.93 | 8.74 |
+| METR-LA | 3.07 | 6.32 | 8.66 |
+| PEMS-BAY | 1.52 | 3.46 | 3.55 |
 
-## 2. Installation
+Tables 2 and 3 compare the same 15 selected baseline methods. Appendix A of the paper includes 23 conventional baselines in total.
 
-```bash
-pip install -r requirements.txt
-pip install timm
-```
+## Reproduction note
 
-## 📊 Data Preparation
-
-Run the generation scripts for the respective datasets before starting training:
-
-```bash
-# PEMS08
-python scripts/data_preparation/PEMS08/generate_training_data.py
-
-# PEMS04
-python scripts/data_preparation/PEMS04/generate_training_data.py
-
-# PEMS03
-python scripts/data_preparation/PEMS03/generate_training_data.py
-
-# PEMS07
-python scripts/data_preparation/PEMS07/generate_training_data.py
-
-# PEMS-BAY
-python scripts/data_preparation/PEMS-BAY/generate_training_data.py
-
-# METR-LA
-python scripts/data_preparation/METR-LA/generate_training_data.py
-```
-
-## 🚀 Training & Execution
-
-### PEMS08
-```bash
-python experiments/train.py -c baselines/DSTRformer/PEMS08.py --gpus '0' && shutdown
-python experiments/train.py --cfg baselines/DSTRformer/PEMS08.py --gpus "0,1"
-```
-
-### PEMS04
-```bash
-python experiments/train.py -c baselines/DSTRformer/PEMS04.py --gpus '0' && shutdown
-```
-
-### PEMS03
-```bash
-python experiments/train.py -c baselines/DSTRformer/PEMS03.py --gpus '0'
-```
-
-### PEMS07
-```bash
-python experiments/train.py -c baselines/DSTRformer/PEMS07.py --gpus '0'
-python experiments/train.py --cfg baselines/DSTRformer/PEMS07.py --gpus "0,1"
-```
-
-### PEMS-BAY
-```bash
-python experiments/train.py -c baselines/DSTRformer/PEMS-BAY.py --gpus '0'
-python experiments/train.py --cfg baselines/DSTRformer/PEMS-BAY.py --gpus "0,1"
-```
-
-### METR-LA
-```bash
-python experiments/train.py -c baselines/DSTRformer/METR-LA.py --gpus '0' && shutdown
-```
-
-## 📈 Evaluation & Analysis
-
-To generate data for comparative plots or ablation studies:
-
-```bash
-python generate_plot_data_ablated.py
-```
-
+The distributed PeMS configuration defaults have been aligned with the hyperparameter declarations in the revised manuscript. A successful full reproduction requires a runner that correctly combines the supervised forecast, masked-reconstruction and graph-contrastive losses, applies the specified validation-based checkpoint/early-stopping logic, and executes independent runs with seeds 1, 2 and 3. The present files are **not** archival evidence of the historical runs that produced the published numbers.
