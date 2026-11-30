@@ -1,47 +1,62 @@
-# Experiment configuration and baseline reference index
+# Conventional Traffic Benchmark Configurations
 
-This document distinguishes the manuscript's described evaluation protocol, the configuration files currently distributed in this repository, and external baseline reference implementations. Upstream defaults are not a record of the exact settings used to generate the reported comparison values. For reproducibility of a specific reproduced result, the effective run configuration, code revision and any overrides are required.
+This index records the **six conventional traffic-forecasting benchmarks** and the MVST-DSSL settings stated in Sections 3.3, 4.1–4.3 and 4.8 of the revised manuscript. It distinguishes manuscript settings from external baseline reference implementations. Upstream defaults must not be treated as evidence of the exact parameters of a reported run.
 
-## 1. Conventional benchmark protocol described in the manuscript
+## 1. Conventional datasets and evaluation protocol
 
-| Setting | Description |
+| Dataset | Nodes | Edges | Time steps | Period | Resolution | Target |
+| --- | ---: | ---: | ---: | --- | --- | --- |
+| PEMS03 | 358 | 547 | 26,208 | Sep–Nov 2018 | 5 min | Flow |
+| PEMS04 | 307 | 340 | 16,992 | Jan–Feb 2018 | 5 min | Flow |
+| PEMS07 | 883 | 866 | 28,224 | May–Aug 2017 | 5 min | Flow |
+| PEMS08 | 170 | 295 | 17,856 | Jul–Aug 2016 | 5 min | Flow |
+| METR-LA | 207 | 1,515 | 34,272 | Mar–Jun 2012 | 5 min | Speed |
+| PEMS-BAY | 325 | 2,369 | 52,116 | Jan–Jun 2017 | 5 min | Speed |
+
+- Chronological train/validation/test split: **60% / 20% / 20%**.
+- Input / prediction: **12 / 12 steps**, i.e. 60 minutes of history and 60 minutes forecast.
+- Z-score statistics are fitted on the **training split only**; predictions are inverse-scaled for reporting.
+- Metrics are 12-step average **MAE, RMSE and MAPE**; MAPE excludes zero-valued ground-truth targets.
+
+## 2. MVST-DSSL hyperparameters from the manuscript
+
+| Item | Specification |
 | --- | --- |
-| Datasets | PEMS03, PEMS04, PEMS07, PEMS08, METR-LA, PEMS-BAY |
-| Sampling interval | 5 minutes |
-| Input / forecast length | 12 / 12 steps |
-| Chronological split (train / validation / test) | 60% / 20% / 20% |
-| Normalization | Z-score; training-set statistics only |
-| Metrics | MAE, RMSE, MAPE |
-| MVST-DSSL random seeds | 1, 2, 3; mean across independent runs |
-| MVST-DSSL checkpoint selection | Lowest validation MAE |
-| MVST-DSSL maximum epochs / patience / min improvement | 80 / 15 / 0.0001 |
-| MVST-DSSL optimizer / initial LR / weight decay | Adam / 0.001 / 0.0015 |
-| MVST-DSSL LR schedule | MultiStepLR, milestones 25, 45, 65 |
-| MVST-DSSL batch size | 8 for PEMS07; 16 otherwise |
-| MVST-DSSL embeddings (input, time-of-day, day-of-week, adaptive) | 24, 24, 24, 100 |
-| MVST-DSSL heads / Transformer layers / FFN width / dropout | 4 / 2 / 64 / 0.1 |
-| MVST-DSSL mask ratio / contrastive temperature | 0.1 / 0.1 |
-| MVST-DSSL graph perturbation candidates | 0.05, 0.10, 0.15, 0.20, 0.25 (selection by validation) |
-| MVST-DSSL reconstruction / contrastive loss weights | 0.05 / 0.1 |
+| Framework / conventional-benchmark hardware | PyTorch; single NVIDIA GeForce RTX 4090 |
+| Input / time-of-day / day-of-week / adaptive embedding dims | 24 / 24 / 24 / 100 |
+| Attention heads / Transformer layers / FFN dimension | **4 / 2 / 64** |
+| Dropout / SSPM input mask ratio / InfoNCE temperature | **0.1 / 0.1 / 0.1** |
+| Semantic Top-K / pivotal node ratio (Sec. 3.3) | 10 / 0.2 |
+| Graph perturbation candidates | {0.05, 0.10, 0.15, 0.20, 0.25}; chosen using validation |
+| Selected perturbation in sensitivity study (Sec. 4.8) | PEMS04 0.15; PEMS08 0.10; METR-LA 0.10 |
+| Reconstruction / contrastive loss weights | 0.05 / 0.10 |
+| Optimizer / initial learning rate / weight decay | Adam / 0.001 / 0.0015 |
+| LR schedule | MultiStepLR: milestones [25, 45, 65] |
+| Batch size | PEMS07: 8; remaining conventional datasets: 16 |
+| Max epochs / early-stopping patience / minimum improvement | 80 / 15 / 0.0001 |
+| Validation selection | Lowest validation MAE |
+| Reported runs | Three seeds: 1, 2, 3; arithmetic mean of three results |
 
-The MVST-DSSL-specific optimizer and architecture settings above are not asserted to be shared by all baselines.
+The hidden-dimension sensitivity experiment in Sec. 4.8 tests {16, 32, 64, 128, 256} on PEMS04, PEMS08 and METR-LA and selects 64 for the displayed comparison. Other internal embedding and decoder dimensions are not interchangeable with the Transformer FFN width.
 
-## 2. Configuration files in this repository
+## 3. Conventional model configuration and data preparation paths
 
-| Dataset | Model configuration | Data preparation |
-| --- | --- | --- |
-| PEMS03 | [PEMS03.py](../baselines/MVST-DSSL/PEMS03.py) | [script](../scripts/data_preparation/PEMS03/generate_training_data.py) |
-| PEMS04 | [PEMS04.py](../baselines/MVST-DSSL/PEMS04.py) | [script](../scripts/data_preparation/PEMS04/generate_training_data.py) |
-| PEMS07 | [PEMS07.py](../baselines/MVST-DSSL/PEMS07.py) | [script](../scripts/data_preparation/PEMS07/generate_training_data.py) |
-| PEMS08 | [PEMS08.py](../baselines/MVST-DSSL/PEMS08.py) | [script](../scripts/data_preparation/PEMS08/generate_training_data.py) |
-| METR-LA | No dataset-specific model configuration in this repository | [script](../scripts/data_preparation/METR-LA/generate_training_data.py) |
-| PEMS-BAY | No dataset-specific model configuration in this repository | [script](../scripts/data_preparation/PEMS-BAY/generate_training_data.py) |
+| Dataset | MVST-DSSL config | FFN / layers / input mask / train batch | Graph edge-drop setting |
+| --- | --- | --- | --- |
+| PEMS03 | [PEMS03.py](../baselines/MVST-DSSL/PEMS03.py) | 64 / 2 / 0.10 / 16 | 0.10 (distributed default; paper does not specify the selected value for this dataset) |
+| PEMS04 | [PEMS04.py](../baselines/MVST-DSSL/PEMS04.py) | 64 / 2 / 0.10 / 16 | 0.15 |
+| PEMS07 | [PEMS07.py](../baselines/MVST-DSSL/PEMS07.py) | 64 / 2 / 0.10 / 8 | 0.10 (distributed default; paper does not specify the selected value for this dataset) |
+| PEMS08 | [PEMS08.py](../baselines/MVST-DSSL/PEMS08.py) | 64 / 2 / 0.10 / 16 | 0.10 |
+| METR-LA | Not currently distributed | Manuscript: 64 / 2 / 0.10 / 16 | 0.10 (sensitivity study) |
+| PEMS-BAY | Not currently distributed | Manuscript: 64 / 2 / 0.10 / 16 | Not specified by dataset |
 
-Model source: [architecture](../baselines/MVST-DSSL/arch/MVST-DSSL.py). Training entry point: [experiments/train.py](../experiments/train.py); its explicit configuration argument is `--cfg` (or `-c`), and GPU argument is `--gpus`.
+Architecture source: [MVST-DSSL.py](../baselines/MVST-DSSL/arch/MVST-DSSL.py). Its historical class identifier is `DSTRformer`. Training entry point: [experiments/train.py](../experiments/train.py), flags `--cfg` / `-c` and `--gpus` / `-g`.
 
-The distributed Python files are reference configurations, not independently validated archived run manifests. In particular, the four PeMS files set FFN width to 256; PEMS07 sets three layers; PEMS08 sets training batch size to 8 and mask ratio to 0.8. These values differ from the manuscript-described protocol in Section 1. The PEMS08 file also contains machine-specific data paths. The exact effective settings of published runs should be established from their original records before reproducing or attributing a numerical result. Configuration values have not been overwritten to manufacture agreement with the manuscript.
+Data preparation: [PEMS03](../scripts/data_preparation/PEMS03/generate_training_data.py), [PEMS04](../scripts/data_preparation/PEMS04/generate_training_data.py), [PEMS07](../scripts/data_preparation/PEMS07/generate_training_data.py), [PEMS08](../scripts/data_preparation/PEMS08/generate_training_data.py), [METR-LA](../scripts/data_preparation/METR-LA/generate_training_data.py), [PEMS-BAY](../scripts/data_preparation/PEMS-BAY/generate_training_data.py).
 
-## 3. External baseline configuration references
+These configuration files have been **aligned to the parameter declarations in the revised manuscript**; they are not archived per-run settings or evidence that the final reported metrics were newly reproduced. Each starts with seed 1; seeds 2 and 3 require separate runs. Compatibility of the runner with the auxiliary losses and early-stopping criterion remains to be established before claiming end-to-end reproduction.
+
+## 4. Baseline reference implementations
 
 The links below point to upstream implementations, example configuration files or paper descriptions for the conventional comparison set. They are reference resources, not claims that every model was rerun using the linked defaults. A paper-reported result and a locally reproduced result must be distinguished at the dataset/result level. A dash indicates that an exact configuration reference has not been established here.
 
@@ -73,7 +88,22 @@ The links below point to upstream implementations, example configuration files o
 
 Additional benchmark reference: [BasicTS](https://github.com/GestaltCogTeam/BasicTS). Its current version should not be assumed identical to the version used by a historical run.
 
-## 4. Reproduction record schema
+## 5. Reported MVST-DSSL conventional-benchmark results
+
+The values below reproduce the manuscript's final **Tables 2 and 3**; they are not results of new executions of the source code.
+
+| Dataset | MAE | RMSE | MAPE (%) |
+| --- | ---: | ---: | ---: |
+| PEMS03 | 14.51 | 24.13 | 14.25 |
+| PEMS04 | 18.13 | 29.67 | 12.33 |
+| PEMS07 | 19.88 | 33.06 | 8.18 |
+| PEMS08 | **13.31** | **22.93** | **8.74** |
+| METR-LA | 3.07 | 6.32 | 8.66 |
+| PEMS-BAY | 1.52 | 3.46 | 3.55 |
+
+Both main comparison tables contain the same 15 selected baselines; Appendix A reports the full 23-baseline conventional comparison. MAGCRN, LightST and HyperD appear in Figures 5, 7 and 8, with other comparison models selected for the respective horizon-wise, corrupted-input and computational analyses.
+
+## 6. Effective run-record requirements
 
 For each locally reproduced model-dataset combination, the run manifest should identify:
 
