@@ -14,7 +14,7 @@ from .arch import DSTRformer
 CFG = EasyDict()
 
 # ================= general ================= #
-CFG.DESCRIPTION = "STAEformer model configuration"
+CFG.DESCRIPTION = "MVST-DSSL model configuration"
 CFG.RUNNER = SimpleTimeSeriesForecastingRunner
 CFG.DATASET_CLS = TimeSeriesForecastingDataset
 CFG.DATASET_NAME = "PEMS03"
@@ -33,7 +33,7 @@ CFG.ENV.CUDNN.ENABLED = True
 # ================= model ================= #
 CFG.MODEL = EasyDict()
 CFG.MODEL.ARCH = DSTRformer
-CFG.MODEL.NAME = "03_DSTRformer"
+CFG.MODEL.NAME = "MVST-DSSL_PEMS03"
 adj_mx, _ = load_adj("datasets/" + CFG.DATASET_NAME + "/adj_mx.pkl", "doubletransition")
 CFG.MODEL.PARAM = {
     "num_nodes": 358,
@@ -50,17 +50,24 @@ CFG.MODEL.PARAM = {
     'time_embedding_dim': 0,
     'adaptive_embedding_dim': 100,
     'node_dim': 64,
-    'feed_forward_dim': 256,
-    'out_feed_forward_dim': 256,
+    'feed_forward_dim': 64,
+    'out_feed_forward_dim': 64,
     'num_heads': 4,
     'num_layers': 2,
     'num_layers_m': 1,
     'dropout': 0.1,
     'mlp_num_layers': 2,
-    'use_mixed_proj': True
+    'use_mixed_proj': True,
+    'mask_ratio': 0.1,
+    'ssl_lambda': 0.05,
+    'cl_temperature': 0.1,
+    'graph_perturb_ratio': 0.1
 }
 CFG.MODEL.FORWARD_FEATURES = [0,1,2]
 CFG.MODEL.TARGET_FEATURES = [0]
+
+CFG.MODEL.SSL_LAMBDA = 0.05
+CFG.MODEL.CL_LAMBDA = 0.1
 
 # ================= optim ================= #
 CFG.TRAIN = EasyDict()
