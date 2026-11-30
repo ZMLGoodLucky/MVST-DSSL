@@ -23,6 +23,7 @@ CFG.DATASET_INPUT_LEN = 12
 CFG.DATASET_OUTPUT_LEN = 12
 CFG.GPU_NUM = 1
 CFG.NULL_VAL = 0.0
+CFG.RESCALE = True  # Evaluate speed predictions after inverse Z-score scaling
 
 # ================= environment ================= #
 CFG.ENV = EasyDict()
