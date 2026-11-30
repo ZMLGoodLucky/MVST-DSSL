@@ -26,6 +26,9 @@ The experiment settings reported in Section 4.3 of the revised manuscript are:
 | Input / time-of-day / day-of-week / adaptive embedding dimensions | 24 / 24 / 24 / 100 |
 | Attention heads / Transformer layers / feed-forward dimension | 4 / 2 / 64 |
 | Dropout / SSPM masking ratio / InfoNCE temperature | 0.1 / 0.1 / 0.1 |
+| Supervised forecasting loss | Masked mean absolute error (MAE) |
+| SSPM reconstruction loss (Sec. 3.5, Eq. 21) | Masked MAE over valid masked historical targets; **not MSE** |
+| PDG-CL loss (Sec. 3.6) | InfoNCE (cross-entropy over original/perturbed graph representation pairs) |
 | SSPM reconstruction / PDG-CL contrastive loss weights | 0.05 / 0.1 |
 | Edge-drop candidate ratios | 0.05, 0.10, 0.15, 0.20, 0.25 (validation selection) |
 | Reported sensitivity-study choices | PEMS04: 0.15; PEMS08: 0.10; METR-LA: 0.10 |
@@ -34,6 +37,8 @@ The experiment settings reported in Section 4.3 of the revised manuscript are:
 | Training batch size | 8 for PEMS07; 16 for the other conventional datasets |
 | Epoch budget / early-stopping patience / minimum improvement | 80 / 15 / 0.0001 |
 | Reported random seeds | 1, 2, 3; three-run average |
+
+For the **three-term training objective** in Sec. 3.7, the compatible runner must evaluate `masked_mae(ssl_pred, ssl_true)` separately from `CFG.TRAIN.LOSS` (forecast MAE) and add `0.05 * L_recon + 0.1 * L_cl`. In the supplied PeMS configurations, `CFG.NULL_VAL = 0.0` governs invalid target filtering. Declaring these weights in a configuration does **not** by itself verify that the installed BasicTS runner processes the model's auxiliary outputs. The repository's existing `SimpleTimeSeriesForecastingRunner` import must be checked against the adapted three-term runner used for the experiments.
 
 For the dataset-by-dataset paths, additional details and the baseline implementation index, consult **[docs/baseline_configurations.md](docs/baseline_configurations.md)**.
 
@@ -63,4 +68,4 @@ Tables 2 and 3 compare the same 15 selected baseline methods. Appendix A of the 
 
 ## Reproduction note
 
-The distributed PeMS configuration defaults have been aligned with the hyperparameter declarations in the revised manuscript. A successful full reproduction requires a runner that correctly combines the supervised forecast, masked-reconstruction and graph-contrastive losses, applies the specified validation-based checkpoint/early-stopping logic, and executes independent runs with seeds 1, 2 and 3. The present files are **not** archival evidence of the historical runs that produced the published numbers.
+The distributed PeMS configuration defaults have been aligned with the hyperparameter declarations in the revised manuscript. A successful full reproduction requires the corresponding adapted runner to combine supervised forecast masked MAE, SSPM reconstruction masked MAE and graph-contrastive InfoNCE, applies the specified validation-based checkpoint/early-stopping logic, and executes independent runs with seeds 1, 2 and 3. The present files are **not** archival evidence of the historical runs that produced the published numbers.
