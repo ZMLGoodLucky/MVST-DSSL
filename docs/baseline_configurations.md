@@ -52,14 +52,16 @@ The hidden-dimension sensitivity experiment in Sec. 4.8 tests {16, 32, 64, 128, 
 | PEMS04 | [PEMS04.py](../baselines/MVST-DSSL/PEMS04.py) | 64 / 2 / 0.10 / 16 | 0.15 |
 | PEMS07 | [PEMS07.py](../baselines/MVST-DSSL/PEMS07.py) | 64 / 2 / 0.10 / 8 | 0.10 (distributed default; paper does not specify the selected value for this dataset) |
 | PEMS08 | [PEMS08.py](../baselines/MVST-DSSL/PEMS08.py) | 64 / 2 / 0.10 / 16 | 0.10 |
-| METR-LA | Not currently distributed | Manuscript: 64 / 2 / 0.10 / 16 | 0.10 (sensitivity study) |
-| PEMS-BAY | Not currently distributed | Manuscript: 64 / 2 / 0.10 / 16 | Not specified by dataset |
+| METR-LA | [METR-LA.py](../baselines/MVST-DSSL/METR-LA.py) | 64 / 2 / 0.10 / 16 | 0.10 (sensitivity study) |
+| PEMS-BAY | [PEMS-BAY.py](../baselines/MVST-DSSL/PEMS-BAY.py) | 64 / 2 / 0.10 / 16 | 0.10 (reference default only; the dataset-specific selected value is not stated in the paper) |
 
 Architecture source: [MVST-DSSL.py](../baselines/MVST-DSSL/arch/MVST-DSSL.py). Its historical class identifier is `DSTRformer`. Training entry point: [experiments/train.py](../experiments/train.py), flags `--cfg` / `-c` and `--gpus` / `-g`.
 
 Data preparation: [PEMS03](../scripts/data_preparation/PEMS03/generate_training_data.py), [PEMS04](../scripts/data_preparation/PEMS04/generate_training_data.py), [PEMS07](../scripts/data_preparation/PEMS07/generate_training_data.py), [PEMS08](../scripts/data_preparation/PEMS08/generate_training_data.py), [METR-LA](../scripts/data_preparation/METR-LA/generate_training_data.py), [PEMS-BAY](../scripts/data_preparation/PEMS-BAY/generate_training_data.py).
 
-These configuration files have been **aligned to the parameter declarations in the revised manuscript**; they are not archived per-run settings or evidence that the final reported metrics were newly reproduced. Each starts with seed 1; seeds 2 and 3 require separate runs. The adapted runner's handling of all three losses, including masked-MAE reconstruction, and the early-stopping criterion must be verified before claiming end-to-end reproduction.
+For the speed datasets, the [METR-LA data-generation script](../scripts/data_preparation/METR-LA/generate_training_data.py) and [PEMS-BAY data-generation script](../scripts/data_preparation/PEMS-BAY/generate_training_data.py) set the chronological train/validation/test proportions to **0.6/0.2/0.2** and generate exactly **three channels: normalized speed, time-of-day and day-of-week**. They use the shared training-only Z-score transformation and retain 12/12 forecasting windows. The newly added speed model configurations use 207 and 325 nodes respectively, with the same paper-specified common MVST-DSSL parameters as the four flow benchmarks. For PEMS-BAY, the graph perturbation value **0.10 is a reference default**, not a value claimed to have been selected in the published experiment. Files prepared before the script correction must be regenerated to match the documented protocol.
+
+These six configuration files have been **aligned to the parameter declarations in the revised manuscript** and common repository code conventions; they are not archived per-run settings or evidence that the final reported metrics were newly reproduced. Each starts with seed 1; seeds 2 and 3 require separate runs. The adapted runner's handling of all three losses, including masked-MAE reconstruction, and the early-stopping criterion must be verified before claiming end-to-end reproduction.
 
 ## 4. Baseline reference implementations
 
