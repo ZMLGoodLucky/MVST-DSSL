@@ -67,11 +67,13 @@ CFG.MODEL.PARAM = {
 }
 CFG.MODEL.FORWARD_FEATURES = [0,1,2]
 CFG.MODEL.TARGET_FEATURES = [0]
-CFG.MODEL.SSL_LAMBDA = 0.05
-CFG.MODEL.CL_LAMBDA=0.1
-
+CFG.MODEL.SSL_LAMBDA = 0.05  # SSPM masked-MAE reconstruction weight in the three-loss runner
+CFG.MODEL.CL_LAMBDA = 0.1  # InfoNCE contrastive weight in the three-loss runner
 # ================= optim ================= #
 CFG.TRAIN = EasyDict()
+# Supervised forecasting loss; does not itself calculate SSPM reconstruction.
+# A compatible three-loss runner separately evaluates masked_mae(ssl_pred, ssl_true)
+# and adds the 0.05-weighted reconstruction and 0.1-weighted contrastive terms.
 CFG.TRAIN.LOSS = masked_mae
 CFG.TRAIN.OPTIM = EasyDict()
 CFG.TRAIN.OPTIM.TYPE = "Adam"
