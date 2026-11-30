@@ -45,11 +45,11 @@ For the dataset-by-dataset paths, additional details and the baseline implementa
 ## Repository code and configurations
 
 - [Model architecture](baselines/MVST-DSSL/arch/MVST-DSSL.py) (legacy Python class name: `DSTRformer`).
-- Dataset-specific model settings: [PEMS03](baselines/MVST-DSSL/PEMS03.py), [PEMS04](baselines/MVST-DSSL/PEMS04.py), [PEMS07](baselines/MVST-DSSL/PEMS07.py), [PEMS08](baselines/MVST-DSSL/PEMS08.py).
+- Dataset-specific model settings: [PEMS03](baselines/MVST-DSSL/PEMS03.py), [PEMS04](baselines/MVST-DSSL/PEMS04.py), [PEMS07](baselines/MVST-DSSL/PEMS07.py), [PEMS08](baselines/MVST-DSSL/PEMS08.py), [METR-LA](baselines/MVST-DSSL/METR-LA.py), [PEMS-BAY](baselines/MVST-DSSL/PEMS-BAY.py).
 - [Training entry point](experiments/train.py), using `--cfg` / `-c` to select a configuration and `--gpus` / `-g` for device selection.
 - Preprocessing entry points: [PEMS03](scripts/data_preparation/PEMS03/generate_training_data.py), [PEMS04](scripts/data_preparation/PEMS04/generate_training_data.py), [PEMS07](scripts/data_preparation/PEMS07/generate_training_data.py), [PEMS08](scripts/data_preparation/PEMS08/generate_training_data.py), [METR-LA](scripts/data_preparation/METR-LA/generate_training_data.py), [PEMS-BAY](scripts/data_preparation/PEMS-BAY/generate_training_data.py).
 
-This repository currently provides model configuration files for the **four PeMS flow datasets**. It does not currently distribute separate MVST-DSSL model configuration files for METR-LA or PEMS-BAY; these should not be inferred from nonexistent paths.
+The repository provides reference model configurations for all **six conventional datasets**. The METR-LA and PEMS-BAY configurations were added from the manuscript's common hyperparameter protocol and the existing PeMS model schema; these files are **not archived run manifests**. METR-LA uses graph perturbation ratio 0.10, as supported by the sensitivity study. PEMS-BAY uses 0.10 as an explicitly labeled reference default because the paper does not disclose its dataset-specific selected ratio. Both traffic-speed preprocessing scripts now use a chronological 60/20/20 split and exactly three features (normalized speed, time-of-day, day-of-week). Reprocess any existing speed-dataset files after these changes. The adapted three-loss runner and imported architecture modules still require end-to-end verification.
 
 ## Reported forecasting results
 
