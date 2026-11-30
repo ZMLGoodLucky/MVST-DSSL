@@ -13,7 +13,7 @@ The four **Multi-View Spatial Attention (MVSA)** branches use different supports
 
 Each branch aggregates its own neighbors before the four feature tensors are concatenated and fused by a learned 1×1 convolution. A bidirectional graph-context layer further incorporates road-network transitions.
 
-**SSPM** trains the model to reconstruct randomly masked historical observations. **PDG-CL** aligns representations at the same sample, time step and sensor under the original and edge-perturbed dynamic graph. The forecasting objective and both auxiliary losses train the shared encoder.
+**SSPM** randomly masks and reconstructs the traffic-observation channel at selected sensor–time positions, while leaving time-of-day and day-of-week features intact. The time-series embedding is computed from the masked input. **PDG-CL** constructs a symmetric, sample-dependent affinity graph from historical traffic, then feeds the original and edge-perturbed graph supports into the fourth graph-attention branch for contrastive training. Paired graph edges are removed symmetrically while self-loops are retained. Positive pairs refer to the same sample, time step and sensor. The forecasting objective and both auxiliary losses train the shared encoder.
 
 ## Conventional benchmark protocol
 
@@ -27,7 +27,7 @@ Model and training settings:
 | Attention heads / Transformer layers / feed-forward dimension | 4 / 2 / 64 |
 | Dropout / SSPM masking ratio / InfoNCE temperature | 0.1 / 0.1 / 0.1 |
 | Supervised forecasting loss | Masked mean absolute error (MAE) |
-| SSPM reconstruction loss (Sec. 3.5, Eq. 21) | Masked MAE over valid masked historical targets;  |
+| SSPM reconstruction loss (Sec. 3.5, Eq. 21) | Masked MAE over valid masked historical traffic values |
 | PDG-CL loss (Sec. 3.6) | InfoNCE (cross-entropy over original/perturbed graph representation pairs) |
 | SSPM reconstruction / PDG-CL contrastive loss weights | 0.05 / 0.1 |
 | Edge-drop candidate ratios | 0.05, 0.10, 0.15, 0.20, 0.25 (validation selection) |
