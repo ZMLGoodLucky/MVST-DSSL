@@ -29,6 +29,9 @@ This index records the **six conventional traffic-forecasting benchmarks** and t
 | Semantic Top-K / pivotal node ratio (Sec. 3.3) | 10 / 0.2 |
 | Graph perturbation candidates | {0.05, 0.10, 0.15, 0.20, 0.25}; chosen using validation |
 | Selected perturbation in sensitivity study (Sec. 4.8) | PEMS04 0.15; PEMS08 0.10; METR-LA 0.10 |
+| Supervised prediction loss (Sec. 3.7) | Masked mean absolute error (MAE) |
+| SSPM reconstruction loss (Sec. 3.5, Eq. 21) | **Masked MAE** on valid randomly masked historical targets; **not MSE** |
+| PDG-CL contrastive loss (Sec. 3.6) | InfoNCE (cross-entropy) |
 | Reconstruction / contrastive loss weights | 0.05 / 0.10 |
 | Optimizer / initial learning rate / weight decay | Adam / 0.001 / 0.0015 |
 | LR schedule | MultiStepLR: milestones [25, 45, 65] |
@@ -36,6 +39,8 @@ This index records the **six conventional traffic-forecasting benchmarks** and t
 | Max epochs / early-stopping patience / minimum improvement | 80 / 15 / 0.0001 |
 | Validation selection | Lowest validation MAE |
 | Reported runs | Three seeds: 1, 2, 3; arithmetic mean of three results |
+
+The joint objective in Sec. 3.7 is `L_total = L_pred + 0.05 * L_recon + 0.10 * L_cl`. The forecasting loss and SSPM reconstruction loss are separate masked-MAE calculations: the latter is evaluated as `masked_mae(ssl_pred, ssl_true)` over valid selected historical targets. In the PeMS configurations `CFG.NULL_VAL = 0.0` is specified. The model returns `(forecast, (ssl_pred, ssl_true), cl_loss)`; a compatible adapted runner must unpack this tuple and combine all three terms. The existing `CFG.TRAIN.LOSS = masked_mae` setting alone does not guarantee the installed BasicTS runner processes the two auxiliary objectives.
 
 The hidden-dimension sensitivity experiment in Sec. 4.8 tests {16, 32, 64, 128, 256} on PEMS04, PEMS08 and METR-LA and selects 64 for the displayed comparison. Other internal embedding and decoder dimensions are not interchangeable with the Transformer FFN width.
 
@@ -54,7 +59,7 @@ Architecture source: [MVST-DSSL.py](../baselines/MVST-DSSL/arch/MVST-DSSL.py). I
 
 Data preparation: [PEMS03](../scripts/data_preparation/PEMS03/generate_training_data.py), [PEMS04](../scripts/data_preparation/PEMS04/generate_training_data.py), [PEMS07](../scripts/data_preparation/PEMS07/generate_training_data.py), [PEMS08](../scripts/data_preparation/PEMS08/generate_training_data.py), [METR-LA](../scripts/data_preparation/METR-LA/generate_training_data.py), [PEMS-BAY](../scripts/data_preparation/PEMS-BAY/generate_training_data.py).
 
-These configuration files have been **aligned to the parameter declarations in the revised manuscript**; they are not archived per-run settings or evidence that the final reported metrics were newly reproduced. Each starts with seed 1; seeds 2 and 3 require separate runs. Compatibility of the runner with the auxiliary losses and early-stopping criterion remains to be established before claiming end-to-end reproduction.
+These configuration files have been **aligned to the parameter declarations in the revised manuscript**; they are not archived per-run settings or evidence that the final reported metrics were newly reproduced. Each starts with seed 1; seeds 2 and 3 require separate runs. The adapted runner's handling of all three losses, including masked-MAE reconstruction, and the early-stopping criterion must be verified before claiming end-to-end reproduction.
 
 ## 4. Baseline reference implementations
 
