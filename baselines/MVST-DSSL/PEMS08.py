@@ -2,7 +2,6 @@ import os
 import sys
 
 # TODO: remove it when basicts can be installed by pip
-sys.path.append(os.path.abspath(__file__ + "/../../.."))
 import torch
 from easydict import EasyDict
 from basicts.runners import SimpleTimeSeriesForecastingRunner
@@ -14,7 +13,7 @@ from .arch import DSTRformer
 CFG = EasyDict()
 
 # ================= general ================= #
-CFG.DESCRIPTION = "STAEformer model configuration"
+CFG.DESCRIPTION = "MVST-DSSL model configuration"
 CFG.RUNNER = SimpleTimeSeriesForecastingRunner
 CFG.DATASET_CLS = TimeSeriesForecastingDataset
 CFG.DATASET_NAME = "PEMS08"
@@ -32,9 +31,9 @@ CFG.ENV.CUDNN.ENABLED = True
 
 # ================= model ================= #
 CFG.MODEL = EasyDict()
-CFG.MODEL.NAME = "08_DSTRformer"
+CFG.MODEL.NAME = "MVST-DSSL_PEMS08"
 CFG.MODEL.ARCH = DSTRformer
-adj_mx, _ = load_adj("D:\Software\PyCharm\PycharmProjects\DSTRformer-main\datasets/" + CFG.DATASET_NAME + "/adj_mx.pkl", "doubletransition")
+adj_mx, _ = load_adj("datasets/" + CFG.DATASET_NAME + "/adj_mx.pkl", "doubletransition")
 
 CFG.MODEL.PARAM = {
     "num_nodes" : 170,
@@ -51,16 +50,16 @@ CFG.MODEL.PARAM = {
     'time_embedding_dim': 0,
     'adaptive_embedding_dim': 100,
     'node_dim': 64,
-    'feed_forward_dim': 256,
-    'out_feed_forward_dim': 256,
+    'feed_forward_dim': 64,
+    'out_feed_forward_dim': 64,
     'mlp_num_layers': 2,
     'num_heads': 4,
     'num_layers': 2,
     'num_layers_m': 1,
     'dropout': 0.1,
     'use_mixed_proj': True,
-    'mask_ratio':0.8,  #掩码比例
-    'ssl_lambda':0.1,   # SSL 损失权重
+    'mask_ratio': 0.1,  #掩码比例
+    'ssl_lambda': 0.05,   # SSL 损失权重
     'node_embedding_dim_dg': 64,# 动态图生成器的节点嵌入维度
     'cl_projection_dim' : 128,# 对比学习投影头维度
     'cl_temperature' : 0.1,  # 对比学习温度参数
@@ -100,9 +99,9 @@ CFG.TRAIN.CKPT_SAVE_DIR = os.path.join(
 CFG.TRAIN.DATA = EasyDict()
 # read data
 
-CFG.TRAIN.DATA.DIR = "D:\Software\PyCharm\PycharmProjects\DSTRformer-main\datasets/" + CFG.DATASET_NAME
+CFG.TRAIN.DATA.DIR = "datasets/" + CFG.DATASET_NAME
 # dataloader args, optional
-CFG.TRAIN.DATA.BATCH_SIZE = 8
+CFG.TRAIN.DATA.BATCH_SIZE = 16
 CFG.TRAIN.DATA.PREFETCH = False
 CFG.TRAIN.DATA.SHUFFLE = True
 CFG.TRAIN.DATA.NUM_WORKERS = 2
@@ -114,7 +113,7 @@ CFG.VAL.INTERVAL = 1
 # validating data
 CFG.VAL.DATA = EasyDict()
 # read data
-CFG.VAL.DATA.DIR = "D:\Software\PyCharm\PycharmProjects\DSTRformer-main\datasets/" + CFG.DATASET_NAME
+CFG.VAL.DATA.DIR = "datasets/" + CFG.DATASET_NAME
 # dataloader args, optional
 CFG.VAL.DATA.BATCH_SIZE = 16
 CFG.VAL.DATA.PREFETCH = False
@@ -128,7 +127,7 @@ CFG.TEST.INTERVAL = 1
 # test data
 CFG.TEST.DATA = EasyDict()
 # read data
-CFG.TEST.DATA.DIR = "D:\Software\PyCharm\PycharmProjects\DSTRformer-main\datasets/" + CFG.DATASET_NAME
+CFG.TEST.DATA.DIR = "datasets/" + CFG.DATASET_NAME
 # dataloader args, optional
 CFG.TEST.DATA.BATCH_SIZE = 16
 CFG.TEST.DATA.PREFETCH = False
