@@ -833,9 +833,9 @@ class NALL(nn.Module):
 
 class DSTRformer(nn.Module):
     """
-    Paper: STAEformer: Spatio-Temporal Adaptive Embedding Makes Vanilla Transformer SOTA for Traffic Forecasting
-    Link: https://arxiv.org/abs/2308.10425
-    Official Code: https://github.com/XDZhelheim/STAEformer
+    Paper: MVST-DSSL: A multi-view spatio-temporal dual self-supervised learning model for traffic prediction
+    Manuscript: Applied Soft Computing, ASOC-D-26-00673R1
+    Code: https://github.com/ZMLGoodLucky/MVST-DSSL
     """
 
     def __init__(
@@ -863,8 +863,8 @@ class DSTRformer(nn.Module):
             dropout,
             use_mixed_proj,
             # ================== 新增参数 ==================
-            mask_ratio=0.15,  # 默认掩码比例 15%
-            ssl_lambda=0.1,  # 默认 SSL 损失权重 0.1
+            mask_ratio=0.1,  # Manuscript SSPM masking ratio
+            ssl_lambda=0.05,  # Manuscript reconstruction loss weight
             # ============================================
 
             # ================== PDG-CL 新增参数 ==================
