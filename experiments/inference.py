@@ -26,7 +26,7 @@ def inference(cfg: dict, runner: BaseRunner, ckpt: str = None, batch_size: int =
     runner.logger.info('# Param: {0}'.format(sum(p.numel() for p in runner.model.parameters() if p.requires_grad)))
 
 if __name__ == '__main__':
-    MODEL_NAME = 'DSTRformer'
+    MODEL_NAME = 'MVST-DSSL'
     DATASET_NAME = 'PEMS08'
     BATCH_SIZE = 8
     GPUS = '1'

@@ -54,10 +54,10 @@ class SimpleTimeSeriesForecastingRunner(BaseTimeSeriesForecastingRunner):
                         raise IndexError(
                             f"Target feature slice stop {self.target_features.stop} out of bounds for data with last dimension size {data.shape[-1]}")
                 data = data[:, :, :, self.target_features]
-            # !!! 修改这里：在类型检查中加入 torch.Tensor
+            # Support tensor indices for target features.
             elif isinstance(self.target_features, (list, tuple, np.ndarray, torch.Tensor)):
                 # Convert to tensor for advanced indexing if not already
-                # !!! 这一步仍然执行，但现在 isinstance 检查包含了 torch.Tensor
+                # Accept tensor and sequence indices.
                 if not isinstance(self.target_features, torch.Tensor):
                     self.target_features = torch.tensor(self.target_features, device=data.device, dtype=torch.long)
 
@@ -68,7 +68,7 @@ class SimpleTimeSeriesForecastingRunner(BaseTimeSeriesForecastingRunner):
 
                 data = data[:, :, :, self.target_features]
             else:
-                # !!! 这个 else 分支现在应该很难被触发，除非 target_features 是其他未预期的类型
+                # Reject unsupported feature-index types.
                 raise TypeError(
                     f"Unsupported type for target_features: {type(self.target_features)}. Must be int, slice, list, tuple, numpy.ndarray or torch.Tensor.")
 
@@ -77,7 +77,7 @@ class SimpleTimeSeriesForecastingRunner(BaseTimeSeriesForecastingRunner):
     def forward(self, data: tuple, epoch: int = None, iter_num: int = None, train: bool = True, **kwargs) -> tuple:
         """Feed forward process for train, val, and test. Note that the outputs are NOT re-scaled.
         Args:
-            data (tuple): data (future data, history ata).
+            data (tuple): data (future data, history data).
             epoch (int, optional): epoch number. Defaults to None.
             iter_num (int, optional): iteration number. Defaults to None.
             train (bool, optional): if in the training process. Defaults to True.

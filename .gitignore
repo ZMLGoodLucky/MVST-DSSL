@@ -1,0 +1,21 @@
+# Bytecode and local Python environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Data and training outputs
+datasets/
+checkpoints/
+logs/
+runs/
+*.ckpt
+*.pth
+*.pt
+
+# Local secrets and OS metadata
+.env
+*.pem
+.DS_Store

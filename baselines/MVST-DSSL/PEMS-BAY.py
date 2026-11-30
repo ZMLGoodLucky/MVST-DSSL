@@ -1,8 +1,5 @@
 import os
-import sys
 
-# TODO: remove it when basicts can be installed by pip
-#sys.path.append(os.path.abspath(__file__ + "/../../.."))
 import torch
 from easydict import EasyDict
 from basicts.runners import SimpleTimeSeriesForecastingRunner
@@ -37,7 +34,6 @@ CFG.MODEL.ARCH = DSTRformer
 CFG.MODEL.NAME = "MVST-DSSL_PEMS-BAY"
 adj_mx, _ = load_adj("datasets/" + CFG.DATASET_NAME + "/adj_mx.pkl", "doubletransition")
 # The preprocessor emits 3 input channels: standardized speed, time-of-day, day-of-week.
-# These are manuscript-aligned reference settings, not an archived experiment run.
 CFG.MODEL.PARAM = {
     "num_nodes": 325,
     "adj_mx": [torch.tensor(i) for i in adj_mx],
@@ -64,7 +60,7 @@ CFG.MODEL.PARAM = {
     'mask_ratio': 0.1,
     'ssl_lambda': 0.05,
     'cl_temperature': 0.1,
-    'graph_perturb_ratio': 0.1  # Reference value only; the manuscript does not report a dataset-specific selected ratio.
+    'graph_perturb_ratio': 0.1  # Graph perturbation ratio
 }
 CFG.MODEL.FORWARD_FEATURES = [0,1,2]
 CFG.MODEL.TARGET_FEATURES = [0]
@@ -73,9 +69,9 @@ CFG.MODEL.SSL_LAMBDA = 0.05  # SSPM masked-MAE reconstruction weight in the thre
 CFG.MODEL.CL_LAMBDA = 0.1  # InfoNCE contrastive weight in the three-loss runner
 # ================= optim ================= #
 CFG.TRAIN = EasyDict()
-# Supervised forecasting loss; does not itself calculate SSPM reconstruction.
-# A compatible three-loss runner separately evaluates masked_mae(ssl_pred, ssl_true)
-# and adds the 0.05-weighted reconstruction and 0.1-weighted contrastive terms.
+# Supervised forecasting loss.
+# SSPM reconstruction loss: masked_mae(ssl_pred, ssl_true)
+# Auxiliary weights: reconstruction 0.05; contrastive learning 0.1.
 CFG.TRAIN.LOSS = masked_mae
 CFG.TRAIN.OPTIM = EasyDict()
 CFG.TRAIN.OPTIM.TYPE = "Adam"

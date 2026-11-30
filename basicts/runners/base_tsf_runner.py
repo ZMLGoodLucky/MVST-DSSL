@@ -54,11 +54,9 @@ class BaseTimeSeriesForecastingRunner(BaseRunner):
         self.evaluation_horizons = [_ - 1 for _ in cfg.get("EVAL", EasyDict()).get("HORIZONS", range(1, 13))]
         assert min(self.evaluation_horizons) >= 0, "The horizon should start counting from 1."
 
-        # !!! 修改：从模型配置中获取 SSL 和 CL 损失权重 !!!
+        # SSPM and graph-contrastive loss weights
         self.ssl_lambda = cfg["MODEL"].get("SSL_LAMBDA", 0.05)  # SSL 损失权重
-        self.cl_lambda = cfg["MODEL"].get("CL_LAMBDA", 0.1)  # CL 损失权重 (新增)
-        # !!!
-
+        self.cl_lambda = cfg["MODEL"].get("CL_LAMBDA", 0.1)  # Graph contrastive weight
     def setup_graph(self, cfg: dict, train: bool):
         """Setup all parameters and the computation graph.
         Implementation of many works (e.g., DCRNN, GTS) acts like TensorFlow, which creates parameters in the first feedforward process.
@@ -68,10 +66,8 @@ class BaseTimeSeriesForecastingRunner(BaseRunner):
         """
         dataloader = self.build_test_data_loader(cfg=cfg) if not train else self.build_train_data_loader(cfg=cfg)
         data = next(enumerate(dataloader))[1]  # 获取第一个批次
-        # !!! 调用 forward 时，忽略返回的 SSL 和 CL 数据 !!!
+        # Initialize the computation graph.
         _ = self.forward(data=data, epoch=1, iter_num=0, train=train)
-        # !!!
-
     def count_parameters(self):
         """Count the number of parameters in the model."""
 
@@ -318,10 +314,10 @@ class BaseTimeSeriesForecastingRunner(BaseRunner):
 
     def train_iters(self, epoch: int, iter_index: int, data: Union[torch.Tensor, Tuple]) -> torch.Tensor:
         """Training details.
-        *** 已修改以包含 SSL 和 CL 损失计算 ***
+        Compute forecasting, reconstruction and contrastive losses.
         """
         iter_num = (epoch - 1) * self.iter_per_epoch + iter_index
-        # !!! 修改：从 forward 方法获取四个值 !!!
+        # Model forward returns prediction, target and auxiliary outputs.
         main_task_prediction, main_task_real_value, ssl_data, cl_loss = self.forward(data=data, epoch=epoch, iter_num=iter_num, train=True)
         ssl_pred, ssl_true = ssl_data # 解包 SSL 数据
 
@@ -338,14 +334,14 @@ class BaseTimeSeriesForecastingRunner(BaseRunner):
         # 计算主任务损失
         total_loss = self.metric_forward(self.loss, [prediction_scaled, real_value_scaled])
 
-        # !!! 如果 ssl_lambda 大于 0 并且 SSL 预测和真实值存在，则计算并添加 SSL 损失
+        # Masked reconstruction loss
         if ssl_pred is not None and ssl_true is not None and self.ssl_lambda > 0:
-            # 这里使用 masked_mae 作为重建损失，您可以根据需要改为 MSELoss 等。
+            # SSPM reconstruction uses masked MAE.
             ssl_loss_val = self.metric_forward(masked_mae, [ssl_pred, ssl_true])
             total_loss += self.ssl_lambda * ssl_loss_val # 将 SSL 损失加到总损失中
             # self.update_epoch_meter("train_ssl_loss", ssl_loss_val.item()) # (可选) 记录 SSL 损失
 
-        # !!! 如果 cl_loss 存在且 cl_lambda 大于 0，则添加对比损失 (新增)
+        # Graph contrastive loss
         if cl_loss is not None and self.cl_lambda > 0:
             total_loss += self.cl_lambda * cl_loss # CL 损失通常不需要重缩放
             # self.update_epoch_meter("train_cl_loss", cl_loss.item()) # (可选) 记录 CL 损失
@@ -359,9 +355,9 @@ class BaseTimeSeriesForecastingRunner(BaseRunner):
 
     def val_iters(self, iter_index: int, data: Union[torch.Tensor, Tuple]):
         """Validation details.
-        *** 已修改以忽略 SSL 和 CL 损失 ***
+        Evaluate the main forecasting output.
         """
-        # !!! 修改：解包四个值，但只使用前两个 !!!
+        # Evaluation uses prediction and ground truth.
         prediction, real_value, _, _ = self.forward(data=data, epoch=None, iter_num=iter_index, train=False)
 
         # 重缩放数据
@@ -403,13 +399,13 @@ class BaseTimeSeriesForecastingRunner(BaseRunner):
     @master_only
     def test(self):
         """Evaluate the model.
-        *** 已修改以忽略 SSL 和 CL 损失 ***
+        Evaluate the main forecasting output.
         """
         # test loop
         prediction = []
         real_value = []
         for _, data in enumerate(self.test_data_loader):
-            # !!! 修改：解包四个值，但只使用前两个 !!!
+            # Evaluation uses prediction and ground truth.
             preds, testy, _, _ = self.forward(data, epoch=None, iter_num=None, train=False)
 
             if not self.if_evaluate_on_gpu:

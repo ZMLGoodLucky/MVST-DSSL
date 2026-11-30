@@ -1,8 +1,5 @@
 import os
-import sys
 
-# TODO: remove it when basicts can be installed by pip
-#sys.path.append(os.path.abspath(__file__ + "/../../.."))
 import torch
 from easydict import EasyDict
 from basicts.runners import SimpleTimeSeriesForecastingRunner
@@ -70,9 +67,9 @@ CFG.MODEL.SSL_LAMBDA = 0.05  # SSPM masked-MAE reconstruction weight in the thre
 CFG.MODEL.CL_LAMBDA = 0.1  # InfoNCE contrastive weight in the three-loss runner
 # ================= optim ================= #
 CFG.TRAIN = EasyDict()
-# Supervised forecasting loss; does not itself calculate SSPM reconstruction.
-# A compatible three-loss runner separately evaluates masked_mae(ssl_pred, ssl_true)
-# and adds the 0.05-weighted reconstruction and 0.1-weighted contrastive terms.
+# Supervised forecasting loss.
+# SSPM reconstruction loss: masked_mae(ssl_pred, ssl_true)
+# Auxiliary weights: reconstruction 0.05; contrastive learning 0.1.
 CFG.TRAIN.LOSS = masked_mae
 CFG.TRAIN.OPTIM = EasyDict()
 CFG.TRAIN.OPTIM.TYPE = "Adam"

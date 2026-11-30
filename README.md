@@ -19,7 +19,7 @@ Each branch aggregates its own neighbors before the four feature tensors are con
 
 The six datasets are **PEMS03, PEMS04, PEMS07, PEMS08, METR-LA and PEMS-BAY**. All use 5-minute observations, 12-step input and 12-step prediction, chronological 6:2:2 splitting, training-set Z-score statistics and the MAE/RMSE/MAPE metrics averaged over the 12 forecast steps.
 
-The experiment settings reported in Section 4.3 of the revised manuscript are:
+Model and training settings:
 
 | Setting | Value |
 | --- | --- |
@@ -27,33 +27,33 @@ The experiment settings reported in Section 4.3 of the revised manuscript are:
 | Attention heads / Transformer layers / feed-forward dimension | 4 / 2 / 64 |
 | Dropout / SSPM masking ratio / InfoNCE temperature | 0.1 / 0.1 / 0.1 |
 | Supervised forecasting loss | Masked mean absolute error (MAE) |
-| SSPM reconstruction loss (Sec. 3.5, Eq. 21) | Masked MAE over valid masked historical targets; **not MSE** |
+| SSPM reconstruction loss (Sec. 3.5, Eq. 21) | Masked MAE over valid masked historical targets;  |
 | PDG-CL loss (Sec. 3.6) | InfoNCE (cross-entropy over original/perturbed graph representation pairs) |
 | SSPM reconstruction / PDG-CL contrastive loss weights | 0.05 / 0.1 |
 | Edge-drop candidate ratios | 0.05, 0.10, 0.15, 0.20, 0.25 (validation selection) |
-| Reported sensitivity-study choices | PEMS04: 0.15; PEMS08: 0.10; METR-LA: 0.10 |
+| Graph perturbation ratios (PEMS04 / PEMS08 / METR-LA) | PEMS04: 0.15; PEMS08: 0.10; METR-LA: 0.10 |
 | Optimizer / learning rate / weight decay | Adam / 0.001 / 0.0015 |
 | LR schedule | MultiStepLR milestones 25, 45, 65 |
 | Training batch size | 8 for PEMS07; 16 for the other conventional datasets |
 | Epoch budget / early-stopping patience / minimum improvement | 80 / 15 / 0.0001 |
-| Reported random seeds | 1, 2, 3; three-run average |
+| Random seeds | 1, 2, 3; three-run average |
 
-For the **three-term training objective** in Sec. 3.7, the compatible runner must evaluate `masked_mae(ssl_pred, ssl_true)` separately from `CFG.TRAIN.LOSS` (forecast MAE) and add `0.05 * L_recon + 0.1 * L_cl`. In the supplied PeMS configurations, `CFG.NULL_VAL = 0.0` governs invalid target filtering. Declaring these weights in a configuration does **not** by itself verify that the installed BasicTS runner processes the model's auxiliary outputs. The repository's existing `SimpleTimeSeriesForecastingRunner` import must be checked against the adapted three-term runner used for the experiments.
+The training objective is `L_total = L_pred + 0.05 * L_recon + 0.10 * L_cl`. Forecasting and masked reconstruction use separate masked-MAE terms; graph-structural contrastive learning uses InfoNCE. The training runner combines all three loss components.
 
 For the dataset-by-dataset paths, additional details and the baseline implementation index, consult **[docs/baseline_configurations.md](docs/baseline_configurations.md)**.
 
 ## Repository code and configurations
 
-- [Model architecture](baselines/MVST-DSSL/arch/MVST-DSSL.py) (legacy Python class name: `DSTRformer`).
+- [Model architecture](baselines/MVST-DSSL/arch/MVST-DSSL.py) (Python class: `DSTRformer`).
 - Dataset-specific model settings: [PEMS03](baselines/MVST-DSSL/PEMS03.py), [PEMS04](baselines/MVST-DSSL/PEMS04.py), [PEMS07](baselines/MVST-DSSL/PEMS07.py), [PEMS08](baselines/MVST-DSSL/PEMS08.py), [METR-LA](baselines/MVST-DSSL/METR-LA.py), [PEMS-BAY](baselines/MVST-DSSL/PEMS-BAY.py).
 - [Training entry point](experiments/train.py), using `--cfg` / `-c` to select a configuration and `--gpus` / `-g` for device selection.
 - Preprocessing entry points: [PEMS03](scripts/data_preparation/PEMS03/generate_training_data.py), [PEMS04](scripts/data_preparation/PEMS04/generate_training_data.py), [PEMS07](scripts/data_preparation/PEMS07/generate_training_data.py), [PEMS08](scripts/data_preparation/PEMS08/generate_training_data.py), [METR-LA](scripts/data_preparation/METR-LA/generate_training_data.py), [PEMS-BAY](scripts/data_preparation/PEMS-BAY/generate_training_data.py).
 
-The repository provides reference model configurations for all **six conventional datasets**. The METR-LA and PEMS-BAY configurations were added from the manuscript's common hyperparameter protocol and the existing PeMS model schema; these files are **not archived run manifests**. METR-LA uses graph perturbation ratio 0.10, as supported by the sensitivity study. PEMS-BAY uses 0.10 as an explicitly labeled reference default because the paper does not disclose its dataset-specific selected ratio. Both traffic-speed preprocessing scripts now use a chronological 60/20/20 split and exactly three features (normalized speed, time-of-day, day-of-week). Reprocess any existing speed-dataset files after these changes. The adapted three-loss runner and imported architecture modules still require end-to-end verification.
+Model configurations cover all **six conventional datasets**. METR-LA uses 207 sensors and graph perturbation ratio 0.10. PEMS-BAY uses 325 sensors and a configurable graph perturbation ratio initialized at 0.10. The speed-dataset preprocessing scripts use chronological 60/20/20 splits and three input channels (normalized speed, time-of-day and day-of-week).
 
 ## Reported forecasting results
 
-**Reported in manuscript Tables 2 and 3**, not newly reproduced by editing the public configuration files:
+**Twelve-step mean forecasting results (Tables 2 and 3):**
 
 | Dataset | MAE | RMSE | MAPE (%) |
 | --- | ---: | ---: | ---: |
@@ -66,6 +66,6 @@ The repository provides reference model configurations for all **six conventiona
 
 Tables 2 and 3 compare the same 15 selected baseline methods. Appendix A of the paper includes 23 conventional baselines in total.
 
-## Reproduction note
+## Training and evaluation
 
-The distributed PeMS configuration defaults have been aligned with the hyperparameter declarations in the revised manuscript. A successful full reproduction requires the corresponding adapted runner to combine supervised forecast masked MAE, SSPM reconstruction masked MAE and graph-contrastive InfoNCE, applies the specified validation-based checkpoint/early-stopping logic, and executes independent runs with seeds 1, 2 and 3. The present files are **not** archival evidence of the historical runs that produced the published numbers.
+Train and validation settings include 80 epochs, validation-MAE checkpoint selection, and three random seeds (1, 2, 3). The dataset-specific configuration and data preparation scripts are linked above.

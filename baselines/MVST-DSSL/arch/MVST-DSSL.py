@@ -433,7 +433,7 @@ class PivotalNodeIdentificationModule(nn.Module):
 class GraphAttentionLayer(nn.Module):
     """
     实现一个多头自注意力层，它将图结构（邻接矩阵）作为注意力偏置 (bias) 引入。
-    *** 已修改以支持批处理邻接矩阵 ***
+    Supports batched adjacency matrices.
     """
 
     def __init__(self, model_dim, num_heads, dropout):
@@ -504,7 +504,7 @@ class GraphAttentionLayer(nn.Module):
 class MultiViewSpatialAttention(nn.Module):
     """
     实现多视角空间注意力机制。
-    *** 已修改为包含四个并行分支 (地理、语义、关键节点、动态图) ***
+    Four spatial branches: geographical, semantic, pivotal and dynamic.
     并使用 1x1 卷积融合它们的输出。
     """
 
@@ -1136,8 +1136,8 @@ class DSTRformer(nn.Module):
         if train:  # 只在训练时进行对比学习
             dynamic_adj_perturbed = self.perturb_graph(dynamic_adj, self.graph_perturb_ratio)
         # =====================================================
-        # !!! 将时间序列嵌入的计算移到这里，在进行掩码操作之前
-        # !!! 这样 time_series_emb 始终在需要时被赋值，与 train 模式无关
+        # Time-series embeddings are computed before input masking.
+        # The embedding is available in training and evaluation.
         if self.ts_embedding_dim > 0:
             # Note: time_series_emb should be calculated based on the ORIGINAL x_full before masking.
             # If you want it based on the masked x, move this block after masking.
@@ -1148,8 +1148,6 @@ class DSTRformer(nn.Module):
             time_series_emb = self.time_series_emb_layer(input_data_for_ts_emb)
             time_series_emb = time_series_emb.transpose(1, -1).expand(batch_size, self.in_steps, self.num_nodes,
                                                                       self.ts_embedding_dim)
-        # !!!
-
         # ================== 输入掩码 (仅在训练时) ==================
         if train and self.mask_ratio > 0:
             # 1. 计算需要掩码的数量
@@ -1217,12 +1215,12 @@ class DSTRformer(nn.Module):
         #####################结束#####################
         spatial_x = temporal_x.clone()  # 空间编码器的输入是时序编码器的克隆
         # --- 编码器处理函数 (用于两个视图) ---
-        def encode(input_x, adj):  # 'adj' 现在是动态图
+        def encode(input_x, adj):  # Sample-dependent graph
             spatial_x = input_x.clone()
             temp_x = input_x.clone()  # 确保时序输入不受影响
 
             # --- 使用修改后的 MultiViewSpatialAttention ---
-            # 现在它接收动态图作为第二个参数
+            # Pass dynamic graph support to the encoder.
             spatial_x = self.attn_layers_s_01(spatial_x, dynamic_adj=adj)
 
             # --- 原有注意力 ---

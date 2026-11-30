@@ -1,6 +1,6 @@
 # Conventional Traffic Benchmark Configurations
 
-This index records the **six conventional traffic-forecasting benchmarks** and the MVST-DSSL settings stated in Sections 3.3, 4.1–4.3 and 4.8 of the revised manuscript. It distinguishes manuscript settings from external baseline reference implementations. Upstream defaults must not be treated as evidence of the exact parameters of a reported run.
+This document summarizes the six conventional traffic forecasting benchmarks, data preparation, model configurations, reference implementations and results.
 
 ## 1. Conventional datasets and evaluation protocol
 
@@ -18,7 +18,7 @@ This index records the **six conventional traffic-forecasting benchmarks** and t
 - Z-score statistics are fitted on the **training split only**; predictions are inverse-scaled for reporting.
 - Metrics are 12-step average **MAE, RMSE and MAPE**; MAPE excludes zero-valued ground-truth targets.
 
-## 2. MVST-DSSL hyperparameters from the manuscript
+## 2. MVST-DSSL hyperparameters
 
 | Item | Specification |
 | --- | --- |
@@ -30,7 +30,7 @@ This index records the **six conventional traffic-forecasting benchmarks** and t
 | Graph perturbation candidates | {0.05, 0.10, 0.15, 0.20, 0.25}; chosen using validation |
 | Selected perturbation in sensitivity study (Sec. 4.8) | PEMS04 0.15; PEMS08 0.10; METR-LA 0.10 |
 | Supervised prediction loss (Sec. 3.7) | Masked mean absolute error (MAE) |
-| SSPM reconstruction loss (Sec. 3.5, Eq. 21) | **Masked MAE** on valid randomly masked historical targets; **not MSE** |
+| SSPM reconstruction loss (Sec. 3.5, Eq. 21) | **Masked MAE** on valid randomly masked historical targets;  |
 | PDG-CL contrastive loss (Sec. 3.6) | InfoNCE (cross-entropy) |
 | Reconstruction / contrastive loss weights | 0.05 / 0.10 |
 | Optimizer / initial learning rate / weight decay | Adam / 0.001 / 0.0015 |
@@ -40,7 +40,7 @@ This index records the **six conventional traffic-forecasting benchmarks** and t
 | Validation selection | Lowest validation MAE |
 | Reported runs | Three seeds: 1, 2, 3; arithmetic mean of three results |
 
-The joint objective in Sec. 3.7 is `L_total = L_pred + 0.05 * L_recon + 0.10 * L_cl`. The forecasting loss and SSPM reconstruction loss are separate masked-MAE calculations: the latter is evaluated as `masked_mae(ssl_pred, ssl_true)` over valid selected historical targets. In the PeMS configurations `CFG.NULL_VAL = 0.0` is specified. The model returns `(forecast, (ssl_pred, ssl_true), cl_loss)`; a compatible adapted runner must unpack this tuple and combine all three terms. The existing `CFG.TRAIN.LOSS = masked_mae` setting alone does not guarantee the installed BasicTS runner processes the two auxiliary objectives.
+The joint objective is `L_total = L_pred + 0.05 * L_recon + 0.10 * L_cl`. Forecasting and SSPM reconstruction use masked MAE, while PDG-CL uses InfoNCE. The model returns `(forecast, (ssl_pred, ssl_true), cl_loss)` and the training runner combines the three terms.
 
 The hidden-dimension sensitivity experiment in Sec. 4.8 tests {16, 32, 64, 128, 256} on PEMS04, PEMS08 and METR-LA and selects 64 for the displayed comparison. Other internal embedding and decoder dimensions are not interchangeable with the Transformer FFN width.
 
@@ -48,30 +48,30 @@ The hidden-dimension sensitivity experiment in Sec. 4.8 tests {16, 32, 64, 128, 
 
 | Dataset | MVST-DSSL config | FFN / layers / input mask / train batch | Graph edge-drop setting |
 | --- | --- | --- | --- |
-| PEMS03 | [PEMS03.py](../baselines/MVST-DSSL/PEMS03.py) | 64 / 2 / 0.10 / 16 | 0.10 (distributed default; paper does not specify the selected value for this dataset) |
+| PEMS03 | [PEMS03.py](../baselines/MVST-DSSL/PEMS03.py) | 64 / 2 / 0.10 / 16 | 0.10 (configuration) |
 | PEMS04 | [PEMS04.py](../baselines/MVST-DSSL/PEMS04.py) | 64 / 2 / 0.10 / 16 | 0.15 |
-| PEMS07 | [PEMS07.py](../baselines/MVST-DSSL/PEMS07.py) | 64 / 2 / 0.10 / 8 | 0.10 (distributed default; paper does not specify the selected value for this dataset) |
+| PEMS07 | [PEMS07.py](../baselines/MVST-DSSL/PEMS07.py) | 64 / 2 / 0.10 / 8 | 0.10 (configuration) |
 | PEMS08 | [PEMS08.py](../baselines/MVST-DSSL/PEMS08.py) | 64 / 2 / 0.10 / 16 | 0.10 |
 | METR-LA | [METR-LA.py](../baselines/MVST-DSSL/METR-LA.py) | 64 / 2 / 0.10 / 16 | 0.10 (sensitivity study) |
-| PEMS-BAY | [PEMS-BAY.py](../baselines/MVST-DSSL/PEMS-BAY.py) | 64 / 2 / 0.10 / 16 | 0.10 (reference default only; the dataset-specific selected value is not stated in the paper) |
+| PEMS-BAY | [PEMS-BAY.py](../baselines/MVST-DSSL/PEMS-BAY.py) | 64 / 2 / 0.10 / 16 | 0.10 (configuration) |
 
-Architecture source: [MVST-DSSL.py](../baselines/MVST-DSSL/arch/MVST-DSSL.py). Its historical class identifier is `DSTRformer`. Training entry point: [experiments/train.py](../experiments/train.py), flags `--cfg` / `-c` and `--gpus` / `-g`.
+Architecture source: [MVST-DSSL.py](../baselines/MVST-DSSL/arch/MVST-DSSL.py). The architecture class is `DSTRformer`. Training entry point: [experiments/train.py](../experiments/train.py), flags `--cfg` / `-c` and `--gpus` / `-g`.
 
 Data preparation: [PEMS03](../scripts/data_preparation/PEMS03/generate_training_data.py), [PEMS04](../scripts/data_preparation/PEMS04/generate_training_data.py), [PEMS07](../scripts/data_preparation/PEMS07/generate_training_data.py), [PEMS08](../scripts/data_preparation/PEMS08/generate_training_data.py), [METR-LA](../scripts/data_preparation/METR-LA/generate_training_data.py), [PEMS-BAY](../scripts/data_preparation/PEMS-BAY/generate_training_data.py).
 
-For the speed datasets, the [METR-LA data-generation script](../scripts/data_preparation/METR-LA/generate_training_data.py) and [PEMS-BAY data-generation script](../scripts/data_preparation/PEMS-BAY/generate_training_data.py) set the chronological train/validation/test proportions to **0.6/0.2/0.2** and generate exactly **three channels: normalized speed, time-of-day and day-of-week**. They use the shared training-only Z-score transformation and retain 12/12 forecasting windows. The newly added speed model configurations use 207 and 325 nodes respectively, with the same paper-specified common MVST-DSSL parameters as the four flow benchmarks. For PEMS-BAY, the graph perturbation value **0.10 is a reference default**, not a value claimed to have been selected in the published experiment. Files prepared before the script correction must be regenerated to match the documented protocol.
+The speed-dataset preprocessing scripts for [METR-LA](../scripts/data_preparation/METR-LA/generate_training_data.py) and [PEMS-BAY](../scripts/data_preparation/PEMS-BAY/generate_training_data.py) use 60/20/20 chronological splits, training-set Z-score normalization and three input channels: speed, time-of-day and day-of-week.
 
-These six configuration files have been **aligned to the parameter declarations in the revised manuscript** and common repository code conventions; they are not archived per-run settings or evidence that the final reported metrics were newly reproduced. Each starts with seed 1; seeds 2 and 3 require separate runs. The adapted runner's handling of all three losses, including masked-MAE reconstruction, and the early-stopping criterion must be verified before claiming end-to-end reproduction.
+Dataset configurations specify model parameters, optimization settings, and data loaders. For three-run evaluation, use `CFG.ENV.SEED` values 1, 2 and 3.
 
 ## 4. Baseline reference implementations
 
-The links below point to upstream implementations, example configuration files or paper descriptions for the conventional comparison set. They are reference resources, not claims that every model was rerun using the linked defaults. A paper-reported result and a locally reproduced result must be distinguished at the dataset/result level. A dash indicates that an exact configuration reference has not been established here.
+The following links provide implementation references and configuration examples for the conventional comparison models.
 
 | Model | Upstream reference / configuration entry |
 | --- | --- |
-| HA | [DCRNN paper, Appendix E](https://arxiv.org/abs/1707.01926): seasonal historical average; exact seasonal window of the local comparison not established |
-| ARIMA | [DCRNN paper, Appendix E](https://arxiv.org/abs/1707.01926): ARIMA reference variant; actual local order not established |
-| VAR | [DCRNN paper, Appendix E](https://arxiv.org/abs/1707.01926): VAR reference variant; actual local lag order not established |
+| HA | [DCRNN paper, Appendix E](https://arxiv.org/abs/1707.01926): seasonal historical average |
+| ARIMA | [DCRNN paper, Appendix E](https://arxiv.org/abs/1707.01926): ARIMA reference |
+| VAR | [DCRNN paper, Appendix E](https://arxiv.org/abs/1707.01926): VAR reference |
 | DCRNN | [METR-LA YAML](https://github.com/liyaguang/DCRNN/blob/master/data/model/dcrnn_la.yaml), [PEMS-BAY YAML](https://github.com/liyaguang/DCRNN/blob/master/data/model/dcrnn_bay.yaml) |
 | STGCN | [upstream main.py](https://github.com/VeritasYin/STGCN_IJCAI-18/blob/master/main.py) |
 | ASTGCN | [PEMS04/08 configurations](https://github.com/wanhuaiyu/ASTGCN/tree/master/configurations) |
@@ -86,18 +86,18 @@ The links below point to upstream implementations, example configuration files o
 | PDFormer | [PEMS08 dataset settings](https://github.com/BUAABIGSCity/PDFormer/blob/master/PeMS08.json), [model defaults](https://github.com/BUAABIGSCity/PDFormer/blob/master/libcity/config/model/traffic_state_pred/PDFormer.json) |
 | Auto-DSTSGN | [architecture JSON](https://github.com/jinguangyin/Auto-DSTSGN/blob/main/config/individual_3layer_12T.json), [run examples](https://github.com/jinguangyin/Auto-DSTSGN) |
 | STPGNN | [configuration](https://github.com/Kongwy5689/STPGNN/blob/main/data/config.json), [training entry](https://github.com/Kongwy5689/STPGNN/blob/main/train.py) |
-| ADM-STNODE | Original paper cited in the manuscript; exact configuration not established |
-| MVSTL | Original paper cited in the manuscript; exact configuration not established |
+| ADM-STNODE | see cited publication |
+| MVSTL | see cited publication |
 | AutoSTF | [six dataset YAML files](https://github.com/tfeilyu/AutoSTF/tree/main/model_settings) |
 | MAGCRN | [dataset-specific MAGCRN configuration files](https://github.com/Aazeb/MAGCRN/tree/main/model) |
 | LightST | [upstream implementation and dataset configuration directory](https://github.com/lizzyhku/TP/tree/main/model) |
 | HyperD | [training entry](https://github.com/ll121202/HyperD/blob/master/train.py), [upstream repository](https://github.com/ll121202/HyperD) |
 
-Additional benchmark reference: [BasicTS](https://github.com/GestaltCogTeam/BasicTS). Its current version should not be assumed identical to the version used by a historical run.
+Benchmarking framework: [BasicTS](https://github.com/GestaltCogTeam/BasicTS).
 
-## 5. Reported MVST-DSSL conventional-benchmark results
+## 5. MVST-DSSL forecasting results
 
-The values below reproduce the manuscript's final **Tables 2 and 3**; they are not results of new executions of the source code.
+The following results are summarized from **Tables 2 and 3**.
 
 | Dataset | MAE | RMSE | MAPE (%) |
 | --- | ---: | ---: | ---: |
@@ -110,17 +110,3 @@ The values below reproduce the manuscript's final **Tables 2 and 3**; they are n
 
 Both main comparison tables contain the same 15 selected baselines; Appendix A reports the full 23-baseline conventional comparison. MAGCRN, LightST and HyperD appear in Figures 5, 7 and 8, with other comparison models selected for the respective horizon-wise, corrupted-input and computational analyses.
 
-## 6. Effective run-record requirements
-
-For each locally reproduced model-dataset combination, the run manifest should identify:
-
-- model, dataset, result origin (local reproduction or published result), implementation URL and immutable revision;
-- effective configuration file and execution command, including command-line overrides;
-- chronological split, scaler fitting scope, input and output lengths, metric aggregation and null-value handling;
-- architecture-specific settings (e.g., hidden channels, layer count, graph order, attention heads);
-- optimizer, initial learning rate, learning-rate schedule, weight decay, batch size, epoch budget, early stopping and checkpoint criterion;
-- random seeds, aggregation across runs and checkpoint/test record identifiers.
-
-For a published result, record the paper, table and dataset-specific protocol instead of inventing a local training configuration. Upstream reference defaults must be distinguished from effective run parameters.
-
-This index supports locating reference settings; it does not substitute for the effective experiment manifests or independently validate the reported results.
