@@ -30,7 +30,7 @@ This document summarizes the six conventional traffic forecasting benchmarks, da
 | Graph perturbation candidates | {0.05, 0.10, 0.15, 0.20, 0.25}; chosen using validation |
 | Selected perturbation in sensitivity study (Sec. 4.8) | PEMS04 0.15; PEMS08 0.10; METR-LA 0.10 |
 | Supervised prediction loss (Sec. 3.7) | Masked mean absolute error (MAE) |
-| SSPM reconstruction loss (Sec. 3.5, Eq. 21) | **Masked MAE** on valid randomly masked historical targets;  |
+| SSPM reconstruction loss (Sec. 3.5, Eq. 21) | **Masked MAE** over valid masked traffic-observation values |
 | PDG-CL contrastive loss (Sec. 3.6) | InfoNCE (cross-entropy) |
 | Reconstruction / contrastive loss weights | 0.05 / 0.10 |
 | Optimizer / initial learning rate / weight decay | Adam / 0.001 / 0.0015 |
@@ -40,7 +40,7 @@ This document summarizes the six conventional traffic forecasting benchmarks, da
 | Validation selection | Lowest validation MAE |
 | Reported runs | Three seeds: 1, 2, 3; arithmetic mean of three results |
 
-The joint objective is `L_total = L_pred + 0.05 * L_recon + 0.10 * L_cl`. Forecasting and SSPM reconstruction use masked MAE, while PDG-CL uses InfoNCE. The model returns `(forecast, (ssl_pred, ssl_true), cl_loss)` and the training runner combines the three terms.
+The joint objective is `L_total = L_pred + 0.05 * L_recon + 0.10 * L_cl`. Forecasting and SSPM reconstruction use masked MAE, while PDG-CL uses InfoNCE. SSPM masks only traffic observations at selected sensor–time locations; TOD and DOW inputs are kept unchanged. The time-series embedding is constructed from the masked traffic sequence. The fourth attention branch uses the symmetric dynamic affinity graph formed from observed traffic averages and learned node embeddings; the contrastive view drops symmetric edge pairs while preserving self-loops. The model returns `(forecast, (ssl_pred, ssl_true), cl_loss)` and the training runner combines the three terms.
 
 The hidden-dimension sensitivity experiment in Sec. 4.8 tests {16, 32, 64, 128, 256} on PEMS04, PEMS08 and METR-LA and selects 64 for the displayed comparison. Other internal embedding and decoder dimensions are not interchangeable with the Transformer FFN width.
 
