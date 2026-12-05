@@ -65,7 +65,7 @@ The hidden-dimension sensitivity experiment in Sec. 4.8 tests {16, 32, 64, 128, 
 | METR-LA | [METR-LA.py](../baselines/MVST-DSSL/METR-LA.py) | 64 / 2 / 0.10 / 16 | 0.10 (sensitivity study) |
 | PEMS-BAY | [PEMS-BAY.py](../baselines/MVST-DSSL/PEMS-BAY.py) | 64 / 2 / 0.10 / 16 | 0.10 (configuration) |
 
-Architecture source: [MVST-DSSL.py](../baselines/MVST-DSSL/arch/MVST-DSSL.py). The architecture class is `DSTRformer`. Training entry point: [experiments/train.py](../experiments/train.py), flags `--cfg` / `-c` and `--gpus` / `-g`.
+Architecture source: [MVST-DSSL.py](../baselines/MVST-DSSL/arch/MVST-DSSL.py). The architecture class is `MVSTDSSL`. Training entry point: [experiments/train.py](../experiments/train.py), flags `--cfg` / `-c` and `--gpus` / `-g`.
 
 Data preparation: [PEMS03](../scripts/data_preparation/PEMS03/generate_training_data.py), [PEMS04](../scripts/data_preparation/PEMS04/generate_training_data.py), [PEMS07](../scripts/data_preparation/PEMS07/generate_training_data.py), [PEMS08](../scripts/data_preparation/PEMS08/generate_training_data.py), [METR-LA](../scripts/data_preparation/METR-LA/generate_training_data.py), [PEMS-BAY](../scripts/data_preparation/PEMS-BAY/generate_training_data.py).
 
