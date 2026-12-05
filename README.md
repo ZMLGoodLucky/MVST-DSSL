@@ -44,7 +44,7 @@ For the dataset-by-dataset paths, additional details and the baseline implementa
 
 ## Repository code and configurations
 
-- [Model architecture](baselines/MVST-DSSL/arch/MVST-DSSL.py) (Python class: `DSTRformer`).
+- [Model architecture](baselines/MVST-DSSL/arch/MVST-DSSL.py) (Python class: `MVSTDSSL`).
 - Dataset-specific model settings: [PEMS03](baselines/MVST-DSSL/PEMS03.py), [PEMS04](baselines/MVST-DSSL/PEMS04.py), [PEMS07](baselines/MVST-DSSL/PEMS07.py), [PEMS08](baselines/MVST-DSSL/PEMS08.py), [METR-LA](baselines/MVST-DSSL/METR-LA.py), [PEMS-BAY](baselines/MVST-DSSL/PEMS-BAY.py).
 - [Training entry point](experiments/train.py), using `--cfg` / `-c` to select a configuration and `--gpus` / `-g` for device selection.
 - Preprocessing entry points: [PEMS03](scripts/data_preparation/PEMS03/generate_training_data.py), [PEMS04](scripts/data_preparation/PEMS04/generate_training_data.py), [PEMS07](scripts/data_preparation/PEMS07/generate_training_data.py), [PEMS08](scripts/data_preparation/PEMS08/generate_training_data.py), [METR-LA](scripts/data_preparation/METR-LA/generate_training_data.py), [PEMS-BAY](scripts/data_preparation/PEMS-BAY/generate_training_data.py).
