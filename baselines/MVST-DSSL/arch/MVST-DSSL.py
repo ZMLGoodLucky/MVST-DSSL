@@ -653,7 +653,7 @@ class NALL(nn.Module):
         output = base_output + global_update + node_update
         return output
 
-class DSTRformer(nn.Module):
+class MVSTDSSL(nn.Module):
     """
     Paper: MVST-DSSL: A multi-view spatio-temporal dual self-supervised learning model for traffic prediction
     Manuscript: Applied Soft Computing, ASOC-D-26-00673R1
