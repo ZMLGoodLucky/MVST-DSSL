@@ -7,7 +7,7 @@ from basicts.data import TimeSeriesForecastingDataset
 from basicts.losses import masked_mae
 from basicts.utils import load_adj
 
-from .arch import DSTRformer
+from .arch import MVSTDSSL
 
 CFG = EasyDict()
 
@@ -30,7 +30,7 @@ CFG.ENV.CUDNN.ENABLED = True
 
 # ================= model ================= #
 CFG.MODEL = EasyDict()
-CFG.MODEL.ARCH = DSTRformer #adjmx_crsAttn_funsion_04
+CFG.MODEL.ARCH = MVSTDSSL #adjmx_crsAttn_funsion_04
 CFG.MODEL.NAME = "MVST-DSSL_PEMS04"
 adj_mx, _ = load_adj("datasets/" + CFG.DATASET_NAME + "/adj_mx.pkl", "doubletransition")
 CFG.MODEL.PARAM = {
