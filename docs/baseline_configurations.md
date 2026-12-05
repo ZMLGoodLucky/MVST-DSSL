@@ -2,6 +2,16 @@
 
 This document summarizes the six conventional traffic forecasting benchmarks, data preparation, model configurations, reference implementations and results.
 
+## Baseline configuration and fairness principles
+
+The controlled reproduction protocol distinguishes shared experimental settings from model-specific hyperparameters:
+
+- **Shared evaluation settings:** use 12 historical steps to predict 12 future steps, a chronological 60/20/20 train/validation/test split, training-only Z-score statistics, inverse scaling, and the same MAE, RMSE and MAPE evaluation across all six conventional datasets.
+- **Shared neural training settings:** for controlled reproduction, use Adam, early stopping with patience 15 (minimum improvement 0.0001), validation MAE for checkpoint selection, and a training batch size of 8 for PEMS07 and 16 for the other datasets. Use seeds 1, 2 and 3. These gradient-based settings do not apply to HA, ARIMA or VAR.
+- **Model-specific settings:** prioritize the original authors' released dataset-specific configurations for learning rate, hidden/embedding dimensions, network depth, dropout and other architectural parameters. Where a corresponding setting is unavailable, use a validation-selected starting point close to MVST-DSSL (e.g., learning rate 0.001 and hidden dimension 64 where architecturally appropriate). Retain the model's essential mechanisms and objectives rather than forcing identical architectures. Use the upstream training budget and compatible learning-rate schedules where specified; otherwise start with 80 epochs and MultiStepLR milestones [25, 45, 65]. Tune using the validation split only.
+
+The upstream reference values in Section 4.2 are provided separately from the shared settings above; original batch sizes, optimizers and stopping criteria are retained in that table for reference, not as overrides of the controlled reproduction protocol.
+
 ## 1. Conventional datasets and evaluation protocol
 
 | Dataset | Nodes | Edges | Time steps | Period | Resolution | Target |
@@ -97,13 +107,29 @@ Benchmarking framework: [BasicTS](https://github.com/GestaltCogTeam/BasicTS).
 
 ### 4.1. Common reproduction protocol and training settings
 
-For new controlled reproductions on the six conventional benchmarks, use the data protocol in Section 1 (12/12 steps, chronological 60/20/20 split, training-only Z-score statistics, inverse scaling and the same 12-horizon metrics). Fit any learned preprocessing or graph statistics using training observations only. Use validation data for model selection and hyperparameter tuning; do not tune on the test set. Retain each baseline's native architecture, required inputs and loss unless the adaptation is explicitly documented.
+For controlled reproduction, apply the shared settings defined at the beginning of this document. Fit learned preprocessing and graph statistics using training observations only. Use the validation split for model selection and hyperparameter tuning.
 
-The following **suggested harmonized training profile** is close to MVST-DSSL: Adam, learning rate 0.001, weight decay 0.0015, batch size 16 (8 on PEMS07), maximum 80 epochs, validation MAE checkpoint selection, early-stop patience 15 and minimum improvement 0.0001, MultiStepLR milestones [25, 45, 65] (suggested decay factor 0.1), seeds 1/2/3. Use this profile for a new controlled run only where compatible; otherwise prefer the dataset-specific upstream settings below, particularly model-dependent losses, optimizers, schedules, and training budgets. Do not force the same hidden dimension or number of layers across fundamentally different architectures. For any model requiring extra historical inputs or a different original data split, explicitly adapt the input or label the run as using a different protocol.
+| Setting | Controlled reproduction |
+| --- | --- |
+| Input / prediction | 12 / 12 steps |
+| Chronological train / validation / test split | 60 / 20 / 20 |
+| Normalization | Training-only Z-score |
+| Optimizer (neural baselines) | Adam |
+| Training batch size | PEMS07: 8; other datasets: 16 |
+| Early stopping | Patience 15; minimum improvement 0.0001 |
+| Checkpoint selection | Lowest validation MAE |
+| Random seeds | 1, 2, 3 |
+| Learning rate | Upstream dataset-specific value; otherwise start at 0.001 |
+| Hidden dimension / depth | Upstream architecture-specific values; otherwise consider a width of 64 where applicable |
+| Weight decay | Upstream value; otherwise start at 0.0015 |
+| Training budget / schedule | Upstream budget and compatible schedule; otherwise 80 epochs and MultiStepLR [25, 45, 65] (suggested factor 0.1) |
+| Evaluation | 12-horizon mean MAE, RMSE, MAPE |
+
+Native model-specific losses, graph construction and architectural mechanisms are retained. For architectures requiring additional historical inputs or a different native forecasting horizon, adapt the implementation to the shared protocol and document the adaptation; otherwise identify the protocol difference. For statistical methods, use the shared dataset and evaluation protocol and the method-specific settings in Section 4.3.
 
 ### 4.2. Concrete upstream hyperparameter reference table
 
-The named dataset identifies the upstream example, not a claim that its values are optimal for every dataset. WD = weight decay; ES = early-stop patience; — = not established by the cited configuration. Preserve native settings for upstream reproduction; use the harmonized profile above for explicitly labeled controlled reproductions.
+The named dataset identifies the upstream example, not a claim that its values are optimal for every dataset. WD = weight decay; ES = early-stop patience; — = not established by the cited configuration. The table records native upstream values. For controlled reproduction, use the shared optimizer, training batch size and early-stopping settings in Section 4.1, and prioritize the upstream model-specific hyperparameters.
 
 | Model | Upstream dataset / configuration | Optimizer; learning rate | Batch; max epochs; ES | WD / dropout | Model-specific hyperparameters and schedule |
 | --- | --- | --- | --- | --- | --- |
@@ -150,7 +176,7 @@ These are **proposed reproduction settings**, not verified author defaults or hi
 | VAR | Training-only multivariate VAR with candidate lag orders 1, 2, 3, 6, 12; intercept; recursive 12-step forecasting; ridge candidate 0, 0.001, 0.01, 0.1 if needed for ill-conditioned high-dimensional systems | Choose lag and regularization by validation MAE; label regularized VAR explicitly and document solver |
 | ADM-STNODE | For a new run, use Adam 0.001, WD 0.0015, batch 16 (PEMS07: 8), 80 epochs, ES 15, seed 1/2/3; preserve the architecture and ODE settings in the cited publication | Architecture-specific dimensions/solver tolerances not verified; obtain them from the original publication or implementation before treating this as a fully specified reproduction |
 | MVSTL | For a new run, use Adam 0.001, WD 0.0015, batch 16 (PEMS07: 8), 80 epochs, ES 15, seed 1/2/3; preserve the original fast parallel and serial learning architecture | Exact author architecture and training hyperparameters not verified; refer to the original publication cited in the manuscript before running |
-| LightST (unverified training fields) | Suggested harmonized LR 0.001, Adam, WD 0.0015, 80 epochs, ES 15, seed 1/2/3; retain verified author batch sizes, 3 MLP layers and loss weights 10/1 | Confirm the student training implementation, teacher checkpoint and additional loss/architecture settings before running |
+| LightST (unverified training fields) | Suggested LR 0.001, Adam, WD 0.0015, batch 16 (PEMS07: 8), 80 epochs, ES 15, seeds 1/2/3; retain verified 3 MLP layers and loss weights 10/1 | Confirm the student training implementation, teacher checkpoint and additional loss/architecture settings before running |
 
 ## 5. MVST-DSSL forecasting results
 
